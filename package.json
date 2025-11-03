@@ -1,0 +1,11 @@
+{
+  "name": "solana-tx-indexer",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT"
+}
