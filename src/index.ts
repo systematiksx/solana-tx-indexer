@@ -1,7 +1,7 @@
-const RPC = 'https://api.mainnet-beta.solana.com'
+import { config } from './config.ts'
 
 async function rpc(method: string, params: unknown[]) {
-  const res = await fetch(RPC, {
+  const res = await fetch(config.rpcUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
