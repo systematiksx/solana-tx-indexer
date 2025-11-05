@@ -19,5 +19,12 @@ if (!addr) {
 
 const sigs = await rpc('getSignaturesForAddress', [addr, { limit: 20 }])
 for (const s of sigs) {
-  console.log(s.slot, s.signature, s.err ? 'ERR' : '')
+  const tx = await rpc('getTransaction', [
+    s.signature,
+    { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
+  ])
+  const ixs = tx.transaction.message.instructions.map((ix: any) =>
+    ix.parsed ? `${ix.program}.${ix.parsed.type}` : ix.programId,
+  )
+  console.log(s.slot, s.signature.slice(0, 16), tx.meta.fee, s.err ? 'ERR' : 'ok', ixs.join(' '))
 }
