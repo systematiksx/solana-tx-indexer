@@ -15,12 +15,25 @@ async function rpc(method: string, params: unknown[]) {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const addr = process.argv[2]
+const max = Number(process.argv[3] ?? 50)
 if (!addr) {
-  console.error('usage: node src/index.ts <address>')
+  console.error('usage: node src/index.ts <address> [max]')
   process.exit(1)
 }
 
-const sigs = await rpc('getSignaturesForAddress', [addr, { limit: 20 }])
+const sigs: any[] = []
+let before: string | undefined
+while (sigs.length < max) {
+  const page = await rpc('getSignaturesForAddress', [
+    addr,
+    { limit: Math.min(1000, max - sigs.length), before },
+  ])
+  if (page.length === 0) break
+  sigs.push(...page)
+  before = page[page.length - 1].signature
+}
+console.log(`${sigs.length} sigs`)
+
 for (const s of sigs) {
   await sleep(300)
   const tx = await rpc('getTransaction', [
