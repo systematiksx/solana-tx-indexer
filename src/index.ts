@@ -10,7 +10,7 @@ async function rpc(method: string, params: unknown[]) {
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   })
   if (res.status === 429) throw new Error(`${method}: 429`)
-  const body = await res.json()
+  const body = (await res.json()) as any
   if (body.error) throw new Error(`${method}: ${body.error.message}`)
   return body.result
 }
@@ -62,7 +62,7 @@ for (const s of sigs) {
     fee: tx.meta.fee,
     err: tx.meta.err,
     raw: tx,
-  })
+  }).onConflictDoNothing()
   await db
     .insert(checkpoints)
     .values({ address: addr, oldestSig: s.signature })
