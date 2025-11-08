@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: indexer
       POSTGRES_DB: indexer
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
