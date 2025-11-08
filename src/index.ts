@@ -58,7 +58,7 @@ for (const s of sigs) {
   await db.insert(transactions).values({
     signature: s.signature,
     slot: tx.slot,
-    blockTime: tx.blockTime ? new Date(tx.blockTime) : null,
+    blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
     fee: tx.meta.fee,
     err: tx.meta.err,
     raw: tx,
