@@ -1,4 +1,6 @@
 import { config } from './config.ts'
+import { db, pool } from './db/client.ts'
+import { transactions } from './db/schema.ts'
 
 async function rpc(method: string, params: unknown[]) {
   const res = await fetch(config.rpcUrl, {
@@ -36,12 +38,28 @@ console.log(`${sigs.length} sigs`)
 
 for (const s of sigs) {
   await sleep(300)
-  const tx = await rpc('getTransaction', [
-    s.signature,
-    { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
-  ])
+  let tx
+  try {
+    tx = await rpc('getTransaction', [
+      s.signature,
+      { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
+    ])
+  } catch (e) {
+    console.warn('skip', s.signature, (e as Error).message)
+    continue
+  }
   const ixs = tx.transaction.message.instructions.map((ix: any) =>
     ix.parsed ? `${ix.program}.${ix.parsed.type}` : ix.programId,
   )
   console.log(s.slot, s.signature.slice(0, 16), tx.meta.fee, s.err ? 'ERR' : 'ok', ixs.join(' '))
+  await db.insert(transactions).values({
+    signature: s.signature,
+    slot: tx.slot,
+    blockTime: tx.blockTime ? new Date(tx.blockTime) : null,
+    fee: tx.meta.fee,
+    err: tx.meta.err,
+    raw: tx,
+  })
 }
+
+await pool.end()
