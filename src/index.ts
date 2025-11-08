@@ -1,6 +1,7 @@
 import { config } from './config.ts'
 import { db, pool } from './db/client.ts'
-import { transactions } from './db/schema.ts'
+import { checkpoints, transactions } from './db/schema.ts'
+import { eq } from 'drizzle-orm'
 
 async function rpc(method: string, params: unknown[]) {
   const res = await fetch(config.rpcUrl, {
@@ -23,8 +24,10 @@ if (!addr) {
   process.exit(1)
 }
 
+const [cp] = await db.select().from(checkpoints).where(eq(checkpoints.address, addr))
 const sigs: any[] = []
-let before: string | undefined
+let before: string | undefined = cp?.oldestSig ?? undefined
+if (before) console.log('resuming from', before)
 while (sigs.length < max) {
   const page = await rpc('getSignaturesForAddress', [
     addr,
@@ -60,6 +63,13 @@ for (const s of sigs) {
     err: tx.meta.err,
     raw: tx,
   })
+  await db
+    .insert(checkpoints)
+    .values({ address: addr, oldestSig: s.signature })
+    .onConflictDoUpdate({
+      target: checkpoints.address,
+      set: { oldestSig: s.signature, updatedAt: new Date() },
+    })
 }
 
 await pool.end()
