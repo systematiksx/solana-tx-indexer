@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "node src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node src/db/migrate.ts"
   },
   "license": "MIT",
   "engines": {
