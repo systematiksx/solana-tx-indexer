@@ -2,6 +2,7 @@ import {
   bigint,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -34,6 +35,24 @@ export const systemTransfers = pgTable(
     source: text('source').notNull(),
     destination: text('destination').notNull(),
     lamports: bigint('lamports', { mode: 'bigint' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.signature, t.ix] })],
+)
+
+export const tokenTransfers = pgTable(
+  'token_transfers',
+  {
+    signature: text('signature').notNull(),
+    ix: text('ix').notNull(),
+    slot: bigint('slot', { mode: 'number' }).notNull(),
+    op: text('op').notNull(),
+    mint: text('mint'),
+    source: text('source'),
+    destination: text('destination'),
+    authority: text('authority'),
+    // u64 does not fit in a pg bigint
+    amount: numeric('amount', { precision: 20, scale: 0 }).notNull(),
+    decimals: integer('decimals'),
   },
   (t) => [primaryKey({ columns: [t.signature, t.ix] })],
 )

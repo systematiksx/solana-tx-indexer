@@ -15,6 +15,13 @@
       "when": 1762721890650,
       "tag": "0001_abnormal_ghost_rider",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1762723921911,
+      "tag": "0002_odd_meggan",
+      "breakpoints": true
     }
   ]
 }

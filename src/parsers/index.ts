@@ -1,7 +1,8 @@
 import { systemParser } from './system.ts'
+import { tokenParser } from './token.ts'
 import type { IxCtx, ParsedRow, Parser } from './types.ts'
 
-const parsers: Parser[] = [systemParser]
+const parsers: Parser[] = [systemParser, tokenParser]
 
 const byProgram = new Map<string, Parser>()
 for (const p of parsers) for (const id of p.programIds) byProgram.set(id, p)

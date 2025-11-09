@@ -17,7 +17,21 @@ export type SystemTransferRow = {
   lamports: bigint
 }
 
-export type ParsedRow = SystemTransferRow
+export type TokenTransferRow = {
+  kind: 'token_transfer'
+  signature: string
+  ix: string
+  slot: number
+  op: string
+  mint: string | null
+  source: string | null
+  destination: string | null
+  authority: string | null
+  amount: string
+  decimals: number | null
+}
+
+export type ParsedRow = SystemTransferRow | TokenTransferRow
 
 export interface Parser {
   name: string
