@@ -2,6 +2,8 @@ import { config } from './config.ts'
 import { db, pool } from './db/client.ts'
 import { checkpoints, transactions } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
+import { parseTx } from './parsers/index.ts'
+import { saveRows } from './store.ts'
 
 async function rpc(method: string, params: unknown[]) {
   const res = await fetch(config.rpcUrl, {
@@ -63,6 +65,8 @@ for (const s of sigs) {
     err: tx.meta.err,
     raw: tx,
   }).onConflictDoNothing()
+  const rows = parseTx(tx, s.signature)
+  await saveRows(rows)
   await db
     .insert(checkpoints)
     .values({ address: addr, oldestSig: s.signature })
