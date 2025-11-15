@@ -2,7 +2,10 @@ import type { Parser, ParsedRow } from './types.ts'
 
 export const tokenParser: Parser = {
   name: 'spl-token',
-  programIds: ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'],
+  programIds: [
+    'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+    'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', // token-2022, same base layout
+  ],
   parse(ix, ctx) {
     const p = ix.parsed
     if (!p) return []
