@@ -1,5 +1,15 @@
 import type { Parser, ParsedRow } from './types.ts'
 
+// plain Transfer has no mint in its accounts, look it up from the token balances
+function mintOf(tx: any, tokenAccount: string): { mint: string; decimals: number } | null {
+  const idx = tx.transaction.message.accountKeys.findIndex((k: any) => k.pubkey === tokenAccount)
+  if (idx < 0) return null
+  const bal = [...(tx.meta?.postTokenBalances ?? []), ...(tx.meta?.preTokenBalances ?? [])].find(
+    (b: any) => b.accountIndex === idx,
+  )
+  return bal ? { mint: bal.mint, decimals: bal.uiTokenAmount.decimals } : null
+}
+
 export const tokenParser: Parser = {
   name: 'spl-token',
   programIds: [
@@ -13,9 +23,11 @@ export const tokenParser: Parser = {
     const base = { kind: 'token_transfer' as const, signature: ctx.signature, ix: ctx.path, slot: ctx.slot, op: p.type }
     const out: ParsedRow[] = []
     switch (p.type) {
-      case 'transfer':
-        out.push({ ...base, mint: null, source: i.source, destination: i.destination, authority: i.authority ?? i.multisigAuthority, amount: i.amount, decimals: null })
+      case 'transfer': {
+        const m = mintOf(ctx.tx, i.source) ?? mintOf(ctx.tx, i.destination)
+        out.push({ ...base, mint: m?.mint ?? null, source: i.source, destination: i.destination, authority: i.authority ?? i.multisigAuthority, amount: i.amount, decimals: m?.decimals ?? null })
         break
+      }
       case 'transferChecked':
         out.push({ ...base, mint: i.mint, source: i.source, destination: i.destination, authority: i.authority ?? i.multisigAuthority, amount: i.tokenAmount.amount, decimals: i.tokenAmount.decimals })
         break
