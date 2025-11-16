@@ -4,6 +4,7 @@ import { checkpoints, transactions } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
 import { parseTx } from './parsers/index.ts'
 import { saveRows } from './store.ts'
+import { log } from './log.ts'
 
 async function rpc(method: string, params: unknown[]) {
   const res = await fetch(config.rpcUrl, {
@@ -29,7 +30,7 @@ if (!addr) {
 const [cp] = await db.select().from(checkpoints).where(eq(checkpoints.address, addr))
 const sigs: any[] = []
 let before: string | undefined = cp?.oldestSig ?? undefined
-if (before) console.log('resuming from', before)
+if (before) log.info('resuming', { before })
 while (sigs.length < max) {
   const page = await rpc('getSignaturesForAddress', [
     addr,
@@ -39,7 +40,7 @@ while (sigs.length < max) {
   sigs.push(...page)
   before = page[page.length - 1].signature
 }
-console.log(`${sigs.length} sigs`)
+log.info('got sigs', { n: sigs.length })
 
 for (const s of sigs) {
   await sleep(300)
@@ -50,13 +51,13 @@ for (const s of sigs) {
       { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
     ])
   } catch (e) {
-    console.warn('skip', s.signature, (e as Error).message)
+    log.warn('skip', { sig: s.signature, err: (e as Error).message })
     continue
   }
   const ixs = tx.transaction.message.instructions.map((ix: any) =>
     ix.parsed ? `${ix.program}.${ix.parsed.type}` : ix.programId,
   )
-  console.log(s.slot, s.signature.slice(0, 16), tx.meta.fee, s.err ? 'ERR' : 'ok', ixs.join(' '))
+  log.debug('tx', { slot: s.slot, sig: s.signature, ixs })
   await db.insert(transactions).values({
     signature: s.signature,
     slot: tx.slot,
