@@ -20,5 +20,26 @@ export function parseTx(tx: any, signature: string): ParsedRow[] {
   for (const group of tx.meta?.innerInstructions ?? []) {
     group.instructions.forEach((ix: any, j: number) => run(ix, `${group.index}.${j}`))
   }
+  rows.push(...balanceDiffs(tx, signature))
   return rows
+}
+
+function balanceDiffs(tx: any, signature: string): ParsedRow[] {
+  const pre: number[] = tx.meta?.preBalances ?? []
+  const post: number[] = tx.meta?.postBalances ?? []
+  const keys = tx.transaction.message.accountKeys
+  const out: ParsedRow[] = []
+  for (let i = 0; i < keys.length; i++) {
+    if (pre[i] === undefined || pre[i] === post[i]) continue
+    out.push({
+      kind: 'balance_change',
+      signature,
+      address: keys[i].pubkey,
+      slot: tx.slot,
+      pre: BigInt(pre[i]),
+      post: BigInt(post[i]),
+      delta: BigInt(post[i]) - BigInt(pre[i]),
+    })
+  }
+  return out
 }

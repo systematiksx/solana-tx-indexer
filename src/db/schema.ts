@@ -56,3 +56,16 @@ export const tokenTransfers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.signature, t.ix] })],
 )
+
+export const balanceChanges = pgTable(
+  'balance_changes',
+  {
+    signature: text('signature').notNull(),
+    address: text('address').notNull(),
+    slot: bigint('slot', { mode: 'number' }).notNull(),
+    pre: bigint('pre', { mode: 'bigint' }).notNull(),
+    post: bigint('post', { mode: 'bigint' }).notNull(),
+    delta: bigint('delta', { mode: 'bigint' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.signature, t.address] })],
+)

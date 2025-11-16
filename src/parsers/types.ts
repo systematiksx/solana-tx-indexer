@@ -31,7 +31,17 @@ export type TokenTransferRow = {
   decimals: number | null
 }
 
-export type ParsedRow = SystemTransferRow | TokenTransferRow
+export type BalanceChangeRow = {
+  kind: 'balance_change'
+  signature: string
+  address: string
+  slot: number
+  pre: bigint
+  post: bigint
+  delta: bigint
+}
+
+export type ParsedRow = SystemTransferRow | TokenTransferRow | BalanceChangeRow
 
 export interface Parser {
   name: string
