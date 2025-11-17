@@ -9,3 +9,12 @@ should survive being killed at any point and pick up where it left off.
 - parse into real tables (sol transfers, token transfers, ...) not just a blob of json
 
 stack: ts + @solana/kit, postgres, drizzle. docker for pg.
+
+## 2025-11-17
+- public rpc: ~10 req/10s per ip then 429. moved to a free helius key (.env, not committed)
+- helius rejects getSignaturesForAddress on native programs ("Address is not supported").
+  fine, we index wallets/mints anyway, not programs
+- sequential fetch with a sleep is slow as hell. need a real scheduler:
+  - N in flight per endpoint, adaptive (aimd like tcp?)
+  - live stuff jumps the queue, backfill fills whatever is left
+  - on 429 back off the *endpoint*, not just the one request
