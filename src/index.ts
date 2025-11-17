@@ -1,22 +1,10 @@
-import { config } from './config.ts'
+import { rpc } from './rpc.ts'
 import { db, pool } from './db/client.ts'
 import { checkpoints, transactions } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
 import { parseTx } from './parsers/index.ts'
 import { saveRows } from './store.ts'
 import { log } from './log.ts'
-
-async function rpc(method: string, params: unknown[]) {
-  const res = await fetch(config.rpcUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  })
-  if (res.status === 429) throw new Error(`${method}: 429`)
-  const body = (await res.json()) as any
-  if (body.error) throw new Error(`${method}: ${body.error.message}`)
-  return body.result
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
