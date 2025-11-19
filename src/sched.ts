@@ -1,3 +1,5 @@
+import { backoffDelay } from './backoff.ts'
+
 // lower number = more urgent
 export const PRIO = { live: 0, backfill: 1 } as const
 export type Prio = (typeof PRIO)[keyof typeof PRIO]
@@ -5,22 +7,39 @@ export type Prio = (typeof PRIO)[keyof typeof PRIO]
 type Task = {
   prio: Prio
   run: () => Promise<unknown>
+  attempt: number
   resolve: (v: any) => void
   reject: (e: unknown) => void
+}
+
+export type SchedOpts = {
+  limit: number
+  maxAttempts?: number
+  baseDelayMs?: number
+  maxDelayMs?: number
+  retryable?: (e: unknown) => boolean
 }
 
 export class Sched {
   limit: number
   inFlight = 0
   private queues: Task[][] = [[], []]
+  private opts: Required<SchedOpts>
 
-  constructor(limit: number) {
-    this.limit = limit
+  constructor(opts: SchedOpts) {
+    this.limit = opts.limit
+    this.opts = {
+      maxAttempts: 5,
+      baseDelayMs: 250,
+      maxDelayMs: 20_000,
+      retryable: () => true,
+      ...opts,
+    }
   }
 
   submit<T>(prio: Prio, run: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.queues[prio].push({ prio, run, resolve, reject })
+      this.queues[prio].push({ prio, run, attempt: 1, resolve, reject })
       this.pump()
     })
   }
@@ -38,12 +57,27 @@ export class Sched {
       const t = this.next()
       if (!t) return
       this.inFlight++
-      t.run()
-        .then(t.resolve, t.reject)
-        .finally(() => {
+      t.run().then(
+        (v) => {
           this.inFlight--
+          t.resolve(v)
           this.pump()
-        })
+        },
+        (e) => {
+          this.inFlight--
+          if (t.attempt < this.opts.maxAttempts && this.opts.retryable(e)) {
+            const delay = backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs)
+            t.attempt++
+            setTimeout(() => {
+              this.queues[t.prio].unshift(t)
+              this.pump()
+            }, delay)
+          } else {
+            t.reject(e)
+          }
+          this.pump()
+        },
+      )
     }
   }
 }

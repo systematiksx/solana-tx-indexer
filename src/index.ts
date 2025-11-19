@@ -1,4 +1,4 @@
-import { rpc } from './rpc.ts'
+import { retryable, rpc } from './rpc.ts'
 import { db, pool } from './db/client.ts'
 import { checkpoints, transactions } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
@@ -14,7 +14,7 @@ if (!addr) {
   process.exit(1)
 }
 
-const sched = new Sched(3)
+const sched = new Sched({ limit: 3, retryable })
 
 async function indexOne(s: any) {
   let tx
@@ -49,10 +49,9 @@ let before: string | undefined = cp?.oldestSig ?? undefined
 if (before) log.info('resuming', { before })
 let done = 0
 while (done < max) {
-  const page = await rpc('getSignaturesForAddress', [
-    addr,
-    { limit: Math.min(100, max - done), before },
-  ])
+  const page: any[] = await sched.submit(PRIO.backfill, () =>
+    rpc('getSignaturesForAddress', [addr, { limit: Math.min(100, max - done), before }]),
+  )
   if (page.length === 0) break
   log.info('page', { n: page.length })
   await Promise.all(page.map(indexOne))
