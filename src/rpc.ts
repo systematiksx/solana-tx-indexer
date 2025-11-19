@@ -39,6 +39,10 @@ export function retryable(e: unknown) {
   return true
 }
 
+export function retryAfterMs(e: unknown): number | undefined {
+  if (e instanceof RpcHttpError && e.retryAfter) return parseInt(e.retryAfter) * 1000
+}
+
 export async function rpc(method: string, params: unknown[]) {
   return once(method, params)
 }

@@ -18,6 +18,7 @@ export type SchedOpts = {
   baseDelayMs?: number
   maxDelayMs?: number
   retryable?: (e: unknown) => boolean
+  retryAfterMs?: (e: unknown) => number | undefined
 }
 
 export class Sched {
@@ -33,6 +34,7 @@ export class Sched {
       baseDelayMs: 250,
       maxDelayMs: 20_000,
       retryable: () => true,
+      retryAfterMs: () => undefined,
       ...opts,
     }
   }
@@ -66,7 +68,10 @@ export class Sched {
         (e) => {
           this.inFlight--
           if (t.attempt < this.opts.maxAttempts && this.opts.retryable(e)) {
-            const delay = backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs)
+            const delay = Math.max(
+              this.opts.retryAfterMs(e) ?? 0,
+              backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs),
+            )
             t.attempt++
             setTimeout(() => {
               this.queues[t.prio].unshift(t)

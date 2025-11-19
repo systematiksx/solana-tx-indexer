@@ -1,4 +1,4 @@
-import { retryable, rpc } from './rpc.ts'
+import { retryable, retryAfterMs, rpc } from './rpc.ts'
 import { db, pool } from './db/client.ts'
 import { checkpoints, transactions } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
@@ -14,7 +14,7 @@ if (!addr) {
   process.exit(1)
 }
 
-const sched = new Sched({ limit: 3, retryable })
+const sched = new Sched({ limit: 3, retryable, retryAfterMs })
 
 async function indexOne(s: any) {
   let tx
