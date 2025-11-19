@@ -19,12 +19,16 @@ export type SchedOpts = {
   maxDelayMs?: number
   retryable?: (e: unknown) => boolean
   retryAfterMs?: (e: unknown) => number | undefined
+  // 429-ish: the endpoint is telling us to slow down, not just this request
+  isCongestion?: (e: unknown) => boolean
 }
 
 export class Sched {
   limit: number
   inFlight = 0
   private queues: Task[][] = [[], []]
+  private pausedUntil = 0
+  private wake: NodeJS.Timeout | undefined
   private opts: Required<SchedOpts>
 
   constructor(opts: SchedOpts) {
@@ -35,6 +39,7 @@ export class Sched {
       maxDelayMs: 20_000,
       retryable: () => true,
       retryAfterMs: () => undefined,
+      isCongestion: () => false,
       ...opts,
     }
   }
@@ -54,7 +59,16 @@ export class Sched {
     for (const q of this.queues) if (q.length) return q.shift()
   }
 
+  private pauseFor(ms: number) {
+    const until = Date.now() + ms
+    if (until <= this.pausedUntil) return
+    this.pausedUntil = until
+    clearTimeout(this.wake)
+    this.wake = setTimeout(() => this.pump(), ms)
+  }
+
   private pump() {
+    if (Date.now() < this.pausedUntil) return
     while (this.inFlight < this.limit) {
       const t = this.next()
       if (!t) return
@@ -73,6 +87,7 @@ export class Sched {
               backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs),
             )
             t.attempt++
+            if (this.opts.isCongestion(e)) this.pauseFor(delay)
             setTimeout(() => {
               this.queues[t.prio].unshift(t)
               this.pump()
