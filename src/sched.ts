@@ -1,3 +1,4 @@
+import { Aimd, type AimdOpts } from './aimd.ts'
 import { backoffDelay } from './backoff.ts'
 
 // lower number = more urgent
@@ -13,7 +14,7 @@ type Task = {
 }
 
 export type SchedOpts = {
-  limit: number
+  concurrency: AimdOpts
   maxAttempts?: number
   baseDelayMs?: number
   maxDelayMs?: number
@@ -24,7 +25,7 @@ export type SchedOpts = {
 }
 
 export class Sched {
-  limit: number
+  aimd: Aimd
   inFlight = 0
   private queues: Task[][] = [[], []]
   private pausedUntil = 0
@@ -32,7 +33,7 @@ export class Sched {
   private opts: Required<SchedOpts>
 
   constructor(opts: SchedOpts) {
-    this.limit = opts.limit
+    this.aimd = new Aimd(opts.concurrency)
     this.opts = {
       maxAttempts: 5,
       baseDelayMs: 250,
@@ -69,13 +70,14 @@ export class Sched {
 
   private pump() {
     if (Date.now() < this.pausedUntil) return
-    while (this.inFlight < this.limit) {
+    while (this.inFlight < this.aimd.window) {
       const t = this.next()
       if (!t) return
       this.inFlight++
       t.run().then(
         (v) => {
           this.inFlight--
+          this.aimd.onSuccess()
           t.resolve(v)
           this.pump()
         },
@@ -87,7 +89,10 @@ export class Sched {
               backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs),
             )
             t.attempt++
-            if (this.opts.isCongestion(e)) this.pauseFor(delay)
+            if (this.opts.isCongestion(e)) {
+              this.aimd.onCongestion()
+              this.pauseFor(delay)
+            }
             setTimeout(() => {
               this.queues[t.prio].unshift(t)
               this.pump()

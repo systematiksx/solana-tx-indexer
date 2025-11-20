@@ -1,0 +1,38 @@
+// tcp-ish congestion window for "how many requests in flight".
+// success: +increase/limit, so roughly +increase per full window of successes
+// congestion (429): limit *= decrease
+export type AimdOpts = {
+  initial: number
+  min: number
+  max: number
+  increase?: number
+  decrease?: number
+}
+
+export class Aimd {
+  limit: number
+  readonly min: number
+  readonly max: number
+  readonly increase: number
+  readonly decrease: number
+
+  constructor(o: AimdOpts) {
+    this.limit = o.initial
+    this.min = o.min
+    this.max = o.max
+    this.increase = o.increase ?? 1
+    this.decrease = o.decrease ?? 0.5
+  }
+
+  get window() {
+    return Math.max(this.min, Math.floor(this.limit))
+  }
+
+  onSuccess() {
+    this.limit = Math.min(this.max, this.limit + this.increase / this.limit)
+  }
+
+  onCongestion() {
+    this.limit = Math.max(this.min, this.limit * this.decrease)
+  }
+}

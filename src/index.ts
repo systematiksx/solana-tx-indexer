@@ -14,7 +14,12 @@ if (!addr) {
   process.exit(1)
 }
 
-const sched = new Sched({ limit: 3, retryable, retryAfterMs, isCongestion })
+const sched = new Sched({
+  concurrency: { initial: 2, min: 1, max: 8 },
+  retryable,
+  retryAfterMs,
+  isCongestion,
+})
 
 async function indexOne(s: any) {
   let tx
