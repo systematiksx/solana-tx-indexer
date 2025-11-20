@@ -98,4 +98,21 @@ describe('sched', () => {
     await p
     expect(s.aimd.limit).toBeLessThan(before)
   })
+
+  it('a burst of 429s only cuts the window once', async () => {
+    const s = mk(8, 8)
+    const tries = new Map<number, number>()
+    const all = Array.from({ length: 8 }, (_, i) =>
+      s.submit(PRIO.backfill, async () => {
+        const n = (tries.get(i) ?? 0) + 1
+        tries.set(i, n)
+        await Promise.resolve()
+        if (n === 1) throw new Http429()
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(10)
+    expect(s.aimd.limit).toBe(4)
+    await vi.advanceTimersByTimeAsync(5000)
+    await Promise.all(all)
+  })
 })

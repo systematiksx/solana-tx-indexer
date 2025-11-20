@@ -9,6 +9,7 @@ type Task = {
   prio: Prio
   run: () => Promise<unknown>
   attempt: number
+  startedAt: number
   resolve: (v: any) => void
   reject: (e: unknown) => void
 }
@@ -47,7 +48,7 @@ export class Sched {
 
   submit<T>(prio: Prio, run: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.queues[prio].push({ prio, run, attempt: 1, resolve, reject })
+      this.queues[prio].push({ prio, run, attempt: 1, startedAt: 0, resolve, reject })
       this.pump()
     })
   }
@@ -74,6 +75,7 @@ export class Sched {
       const t = this.next()
       if (!t) return
       this.inFlight++
+      t.startedAt = Date.now()
       t.run().then(
         (v) => {
           this.inFlight--
@@ -90,7 +92,7 @@ export class Sched {
             )
             t.attempt++
             if (this.opts.isCongestion(e)) {
-              this.aimd.onCongestion()
+              this.aimd.onCongestion(t.startedAt, Date.now())
               this.pauseFor(delay)
             }
             setTimeout(() => {

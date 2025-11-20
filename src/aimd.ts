@@ -15,6 +15,7 @@ export class Aimd {
   readonly max: number
   readonly increase: number
   readonly decrease: number
+  private lastCut = -Infinity
 
   constructor(o: AimdOpts) {
     this.limit = o.initial
@@ -32,7 +33,12 @@ export class Aimd {
     this.limit = Math.min(this.max, this.limit + this.increase / this.limit)
   }
 
-  onCongestion() {
+  // a whole window of requests in flight will all come back 429 together. that's one
+  // congestion event, not 8, so ignore anything that was sent before the last cut
+  onCongestion(startedAt: number, now: number): boolean {
+    if (startedAt <= this.lastCut) return false
     this.limit = Math.max(this.min, this.limit * this.decrease)
+    this.lastCut = now
+    return true
   }
 }
