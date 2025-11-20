@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PRIO, Sched } from '../src/sched.ts'
+
+class Http429 extends Error {}
+
+function deferred<T = void>() {
+  let resolve!: (v: T) => void
+  let reject!: (e: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+const mk = (initial = 2, max = 8) =>
+  new Sched({
+    concurrency: { initial, min: 1, max },
+    maxAttempts: 3,
+    baseDelayMs: 100,
+    maxDelayMs: 1000,
+    isCongestion: (e) => e instanceof Http429,
+  })
+
+describe('sched', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('never runs more than the window', async () => {
+    const s = mk(2, 2)
+    const gates = [deferred(), deferred(), deferred(), deferred()]
+    let running = 0
+    let peak = 0
+    const all = gates.map((g) =>
+      s.submit(PRIO.backfill, async () => {
+        running++
+        peak = Math.max(peak, running)
+        await g.promise
+        running--
+      }),
+    )
+    expect(running).toBe(2)
+    gates.forEach((g) => g.resolve())
+    await Promise.all(all)
+    expect(peak).toBe(2)
+  })
+
+  it('live jumps ahead of queued backfill', async () => {
+    const s = mk(1, 1)
+    const order: string[] = []
+    const gate = deferred()
+    const first = s.submit(PRIO.backfill, () => gate.promise)
+    const b = s.submit(PRIO.backfill, async () => order.push('backfill'))
+    const l = s.submit(PRIO.live, async () => order.push('live'))
+    gate.resolve()
+    await Promise.all([first, b, l])
+    expect(order).toEqual(['live', 'backfill'])
+  })
+
+  it('retries then succeeds', async () => {
+    const s = mk()
+    let calls = 0
+    const p = s.submit(PRIO.backfill, async () => {
+      if (++calls < 3) throw new Error('flaky')
+      return 'ok'
+    })
+    await vi.advanceTimersByTimeAsync(5000)
+    await expect(p).resolves.toBe('ok')
+    expect(calls).toBe(3)
+  })
+
+  it('gives up after maxAttempts', async () => {
+    const s = mk()
+    let calls = 0
+    const p = s.submit(PRIO.backfill, async () => {
+      calls++
+      throw new Error('nope')
+    })
+    p.catch(() => {})
+    await vi.advanceTimersByTimeAsync(5000)
+    await expect(p).rejects.toThrow('nope')
+    expect(calls).toBe(3)
+  })
+
+  it('grows the window on success, cuts it on 429', async () => {
+    const s = mk(4, 16)
+    for (let i = 0; i < 20; i++) await s.submit(PRIO.backfill, async () => i)
+    expect(s.aimd.limit).toBeGreaterThan(6)
+    const before = s.aimd.limit
+    let first = true
+    const p = s.submit(PRIO.backfill, async () => {
+      if (first) {
+        first = false
+        throw new Http429()
+      }
+    })
+    await vi.advanceTimersByTimeAsync(5000)
+    await p
+    expect(s.aimd.limit).toBeLessThan(before)
+  })
+})
