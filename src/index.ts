@@ -71,6 +71,6 @@ while (done < max) {
       set: { oldestSig: before, updatedAt: new Date() },
     })
 }
-log.info('done', { done })
+log.info('done', { done, window: sched.aimd.limit.toFixed(2) })
 
 await pool.end()
