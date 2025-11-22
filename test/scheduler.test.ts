@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PRIO, Sched } from '../src/sched.ts'
+import { PRIO, Scheduler } from '../src/scheduler/scheduler.ts'
 
 class Http429 extends Error {}
 
@@ -14,7 +14,7 @@ function deferred<T = void>() {
 }
 
 const mk = (initial = 2, max = 8) =>
-  new Sched({
+  new Scheduler({
     concurrency: { initial, min: 1, max },
     maxAttempts: 3,
     baseDelayMs: 100,
@@ -22,7 +22,7 @@ const mk = (initial = 2, max = 8) =>
     isCongestion: (e) => e instanceof Http429,
   })
 
-describe('sched', () => {
+describe('scheduler', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 

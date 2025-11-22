@@ -14,7 +14,7 @@ type Task = {
   reject: (e: unknown) => void
 }
 
-export type SchedOpts = {
+export type SchedulerOpts = {
   concurrency: AimdOpts
   maxAttempts?: number
   baseDelayMs?: number
@@ -25,15 +25,15 @@ export type SchedOpts = {
   isCongestion?: (e: unknown) => boolean
 }
 
-export class Sched {
+export class Scheduler {
   aimd: Aimd
   inFlight = 0
   private queues: Task[][] = [[], []]
   private pausedUntil = 0
   private wake: NodeJS.Timeout | undefined
-  private opts: Required<SchedOpts>
+  private opts: Required<SchedulerOpts>
 
-  constructor(opts: SchedOpts) {
+  constructor(opts: SchedulerOpts) {
     this.aimd = new Aimd(opts.concurrency)
     this.opts = {
       maxAttempts: 5,

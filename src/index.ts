@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import { parseTx } from './parsers/index.ts'
 import { saveRows } from './store.ts'
 import { log } from './log.ts'
-import { PRIO, Sched } from './sched.ts'
+import { PRIO, Scheduler } from './scheduler/scheduler.ts'
 
 const addr = process.argv[2]
 const max = Number(process.argv[3] ?? 50)
@@ -14,7 +14,7 @@ if (!addr) {
   process.exit(1)
 }
 
-const sched = new Sched({
+const sched = new Scheduler({
   concurrency: { initial: 2, min: 1, max: 8 },
   retryable,
   retryAfterMs,
