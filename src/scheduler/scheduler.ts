@@ -1,5 +1,6 @@
 import { Aimd, type AimdOpts } from './aimd.ts'
 import { backoffDelay } from './backoff.ts'
+import { TokenBucket } from './token-bucket.ts'
 
 // lower number = more urgent
 export const PRIO = { live: 0, backfill: 1 } as const
@@ -16,6 +17,7 @@ type Task = {
 
 export type SchedulerOpts = {
   concurrency: AimdOpts
+  rps?: number
   maxAttempts?: number
   baseDelayMs?: number
   maxDelayMs?: number
@@ -31,10 +33,13 @@ export class Scheduler {
   private queues: Task[][] = [[], []]
   private pausedUntil = 0
   private wake: NodeJS.Timeout | undefined
-  private opts: Required<SchedulerOpts>
+  private wakeAt = Infinity
+  private bucket: TokenBucket | undefined
+  private opts: Required<Omit<SchedulerOpts, 'rps'>>
 
   constructor(opts: SchedulerOpts) {
     this.aimd = new Aimd(opts.concurrency)
+    if (opts.rps) this.bucket = new TokenBucket(opts.rps)
     this.opts = {
       maxAttempts: 5,
       baseDelayMs: 250,
@@ -61,19 +66,31 @@ export class Scheduler {
     for (const q of this.queues) if (q.length) return q.shift()
   }
 
+  private armWake(ms: number) {
+    const at = Date.now() + ms
+    if (this.wake && this.wakeAt <= at) return
+    clearTimeout(this.wake)
+    this.wakeAt = at
+    this.wake = setTimeout(() => {
+      this.wake = undefined
+      this.wakeAt = Infinity
+      this.pump()
+    }, ms)
+  }
+
   private pauseFor(ms: number) {
     const until = Date.now() + ms
     if (until <= this.pausedUntil) return
     this.pausedUntil = until
-    clearTimeout(this.wake)
-    this.wake = setTimeout(() => this.pump(), ms)
+    this.armWake(ms)
   }
 
   private pump() {
-    if (Date.now() < this.pausedUntil) return
-    while (this.inFlight < this.aimd.window) {
-      const t = this.next()
-      if (!t) return
+    const now = Date.now()
+    if (now < this.pausedUntil) return this.armWake(this.pausedUntil - now)
+    while (this.inFlight < this.aimd.window && this.pending > 0) {
+      if (this.bucket && !this.bucket.take(now)) return this.armWake(this.bucket.waitMs(now))
+      const t = this.next()!
       this.inFlight++
       t.startedAt = Date.now()
       t.run().then(

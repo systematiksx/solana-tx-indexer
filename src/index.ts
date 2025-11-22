@@ -16,6 +16,7 @@ if (!addr) {
 
 const sched = new Scheduler({
   concurrency: { initial: 2, min: 1, max: 8 },
+  rps: 5,
   retryable,
   retryAfterMs,
   isCongestion,
