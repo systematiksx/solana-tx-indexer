@@ -115,4 +115,37 @@ describe('scheduler', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await Promise.all(all)
   })
+
+  it('respects rps', async () => {
+    const s = new Scheduler({ endpoints: { rpc: { concurrency: { initial: 8, min: 1, max: 8 }, rps: 2 } } })
+    const t0 = Date.now()
+    const times: number[] = []
+    const all = Array.from({ length: 6 }, () => s.submit('rpc', PRIO.backfill, async () => times.push(Date.now() - t0)))
+    await vi.advanceTimersByTimeAsync(3000)
+    await Promise.all(all)
+    // burst of 2, then one every 500ms
+    expect(times).toEqual([0, 0, 500, 1000, 1500, 2000])
+  })
+
+  it('a paused endpoint does not block the others', async () => {
+    const s = new Scheduler({
+      endpoints: {
+        a: { concurrency: { initial: 1, min: 1, max: 1 } },
+        b: { concurrency: { initial: 1, min: 1, max: 1 } },
+      },
+      isCongestion: (e) => e instanceof Http429,
+      retryAfterMs: () => 10_000,
+    })
+    let aCalls = 0
+    const a = s.submit('a', PRIO.backfill, async () => {
+      if (++aCalls === 1) throw new Http429()
+      return 'a'
+    })
+    await vi.advanceTimersByTimeAsync(1)
+    const b = await s.submit('b', PRIO.backfill, async () => 'b')
+    expect(b).toBe('b')
+    expect(aCalls).toBe(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(a).resolves.toBe('a')
+  })
 })
