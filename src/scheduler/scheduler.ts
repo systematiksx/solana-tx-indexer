@@ -15,9 +15,13 @@ type Task = {
   reject: (e: unknown) => void
 }
 
-export type SchedulerOpts = {
+export type EndpointOpts = {
   concurrency: AimdOpts
   rps?: number
+}
+
+export type SchedulerOpts = {
+  endpoints: Record<string, EndpointOpts>
   maxAttempts?: number
   baseDelayMs?: number
   maxDelayMs?: number
@@ -27,19 +31,37 @@ export type SchedulerOpts = {
   isCongestion?: (e: unknown) => boolean
 }
 
-export class Scheduler {
-  aimd: Aimd
+class Endpoint {
+  readonly name: string
+  readonly aimd: Aimd
+  readonly bucket: TokenBucket | undefined
   inFlight = 0
-  private queues: Task[][] = [[], []]
-  private pausedUntil = 0
-  private wake: NodeJS.Timeout | undefined
-  private wakeAt = Infinity
-  private bucket: TokenBucket | undefined
-  private opts: Required<Omit<SchedulerOpts, 'rps'>>
+  pausedUntil = 0
+  queues: Task[][] = [[], []]
+  wake: NodeJS.Timeout | undefined
+  wakeAt = Infinity
+
+  constructor(name: string, o: EndpointOpts) {
+    this.name = name
+    this.aimd = new Aimd(o.concurrency)
+    this.bucket = o.rps ? new TokenBucket(o.rps) : undefined
+  }
+
+  get pending() {
+    return this.queues.reduce((n, q) => n + q.length, 0)
+  }
+
+  next(): Task | undefined {
+    for (const q of this.queues) if (q.length) return q.shift()
+  }
+}
+
+export class Scheduler {
+  private eps = new Map<string, Endpoint>()
+  private opts: Required<Omit<SchedulerOpts, 'endpoints'>>
 
   constructor(opts: SchedulerOpts) {
-    this.aimd = new Aimd(opts.concurrency)
-    if (opts.rps) this.bucket = new TokenBucket(opts.rps)
+    for (const [name, o] of Object.entries(opts.endpoints)) this.eps.set(name, new Endpoint(name, o))
     this.opts = {
       maxAttempts: 5,
       baseDelayMs: 250,
@@ -51,77 +73,86 @@ export class Scheduler {
     }
   }
 
-  submit<T>(prio: Prio, run: () => Promise<T>): Promise<T> {
+  endpoint(name: string) {
+    const ep = this.eps.get(name)
+    if (!ep) throw new Error(`unknown endpoint ${name}`)
+    return ep
+  }
+
+  submit<T>(endpoint: string, prio: Prio, run: () => Promise<T>): Promise<T> {
+    const ep = this.endpoint(endpoint)
     return new Promise<T>((resolve, reject) => {
-      this.queues[prio].push({ prio, run, attempt: 1, startedAt: 0, resolve, reject })
-      this.pump()
+      ep.queues[prio].push({ prio, run, attempt: 1, startedAt: 0, resolve, reject })
+      this.pump(ep)
     })
   }
 
   get pending() {
-    return this.queues.reduce((n, q) => n + q.length, 0)
+    let n = 0
+    for (const ep of this.eps.values()) n += ep.pending
+    return n
   }
 
-  private next(): Task | undefined {
-    for (const q of this.queues) if (q.length) return q.shift()
-  }
-
-  private armWake(ms: number) {
+  private armWake(ep: Endpoint, ms: number) {
     const at = Date.now() + ms
-    if (this.wake && this.wakeAt <= at) return
-    clearTimeout(this.wake)
-    this.wakeAt = at
-    this.wake = setTimeout(() => {
-      this.wake = undefined
-      this.wakeAt = Infinity
-      this.pump()
+    if (ep.wake && ep.wakeAt <= at) return
+    clearTimeout(ep.wake)
+    ep.wakeAt = at
+    ep.wake = setTimeout(() => {
+      ep.wake = undefined
+      ep.wakeAt = Infinity
+      this.pump(ep)
     }, ms)
   }
 
-  private pauseFor(ms: number) {
+  private pauseFor(ep: Endpoint, ms: number) {
     const until = Date.now() + ms
-    if (until <= this.pausedUntil) return
-    this.pausedUntil = until
-    this.armWake(ms)
+    if (until <= ep.pausedUntil) return
+    ep.pausedUntil = until
+    this.armWake(ep, ms)
   }
 
-  private pump() {
+  private pump(ep: Endpoint) {
     const now = Date.now()
-    if (now < this.pausedUntil) return this.armWake(this.pausedUntil - now)
-    while (this.inFlight < this.aimd.window && this.pending > 0) {
-      if (this.bucket && !this.bucket.take(now)) return this.armWake(this.bucket.waitMs(now))
-      const t = this.next()!
-      this.inFlight++
-      t.startedAt = Date.now()
-      t.run().then(
-        (v) => {
-          this.inFlight--
-          this.aimd.onSuccess()
-          t.resolve(v)
-          this.pump()
-        },
-        (e) => {
-          this.inFlight--
-          if (t.attempt < this.opts.maxAttempts && this.opts.retryable(e)) {
-            const delay = Math.max(
-              this.opts.retryAfterMs(e) ?? 0,
-              backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs),
-            )
-            t.attempt++
-            if (this.opts.isCongestion(e)) {
-              this.aimd.onCongestion(t.startedAt, Date.now())
-              this.pauseFor(delay)
-            }
-            setTimeout(() => {
-              this.queues[t.prio].unshift(t)
-              this.pump()
-            }, delay)
-          } else {
-            t.reject(e)
-          }
-          this.pump()
-        },
-      )
+    if (now < ep.pausedUntil) return this.armWake(ep, ep.pausedUntil - now)
+    while (ep.inFlight < ep.aimd.window && ep.pending > 0) {
+      if (ep.bucket && !ep.bucket.take(now)) return this.armWake(ep, ep.bucket.waitMs(now))
+      this.start(ep, ep.next()!)
     }
+  }
+
+  private start(ep: Endpoint, t: Task) {
+    ep.inFlight++
+    t.startedAt = Date.now()
+    t.run().then(
+      (v) => {
+        ep.inFlight--
+        ep.aimd.onSuccess()
+        t.resolve(v)
+        this.pump(ep)
+      },
+      (e) => {
+        ep.inFlight--
+        this.failed(ep, t, e)
+        this.pump(ep)
+      },
+    )
+  }
+
+  private failed(ep: Endpoint, t: Task, e: unknown) {
+    if (t.attempt >= this.opts.maxAttempts || !this.opts.retryable(e)) return t.reject(e)
+    const delay = Math.max(
+      this.opts.retryAfterMs(e) ?? 0,
+      backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs),
+    )
+    t.attempt++
+    if (this.opts.isCongestion(e)) {
+      ep.aimd.onCongestion(t.startedAt, Date.now())
+      this.pauseFor(ep, delay)
+    }
+    setTimeout(() => {
+      ep.queues[t.prio].unshift(t)
+      this.pump(ep)
+    }, delay)
   }
 }

@@ -15,7 +15,7 @@ function deferred<T = void>() {
 
 const mk = (initial = 2, max = 8) =>
   new Scheduler({
-    concurrency: { initial, min: 1, max },
+    endpoints: { rpc: { concurrency: { initial, min: 1, max } } },
     maxAttempts: 3,
     baseDelayMs: 100,
     maxDelayMs: 1000,
@@ -32,7 +32,7 @@ describe('scheduler', () => {
     let running = 0
     let peak = 0
     const all = gates.map((g) =>
-      s.submit(PRIO.backfill, async () => {
+      s.submit('rpc', PRIO.backfill, async () => {
         running++
         peak = Math.max(peak, running)
         await g.promise
@@ -49,9 +49,9 @@ describe('scheduler', () => {
     const s = mk(1, 1)
     const order: string[] = []
     const gate = deferred()
-    const first = s.submit(PRIO.backfill, () => gate.promise)
-    const b = s.submit(PRIO.backfill, async () => order.push('backfill'))
-    const l = s.submit(PRIO.live, async () => order.push('live'))
+    const first = s.submit('rpc', PRIO.backfill, () => gate.promise)
+    const b = s.submit('rpc', PRIO.backfill, async () => order.push('backfill'))
+    const l = s.submit('rpc', PRIO.live, async () => order.push('live'))
     gate.resolve()
     await Promise.all([first, b, l])
     expect(order).toEqual(['live', 'backfill'])
@@ -60,7 +60,7 @@ describe('scheduler', () => {
   it('retries then succeeds', async () => {
     const s = mk()
     let calls = 0
-    const p = s.submit(PRIO.backfill, async () => {
+    const p = s.submit('rpc', PRIO.backfill, async () => {
       if (++calls < 3) throw new Error('flaky')
       return 'ok'
     })
@@ -72,7 +72,7 @@ describe('scheduler', () => {
   it('gives up after maxAttempts', async () => {
     const s = mk()
     let calls = 0
-    const p = s.submit(PRIO.backfill, async () => {
+    const p = s.submit('rpc', PRIO.backfill, async () => {
       calls++
       throw new Error('nope')
     })
@@ -84,11 +84,11 @@ describe('scheduler', () => {
 
   it('grows the window on success, cuts it on 429', async () => {
     const s = mk(4, 16)
-    for (let i = 0; i < 20; i++) await s.submit(PRIO.backfill, async () => i)
-    expect(s.aimd.limit).toBeGreaterThan(6)
-    const before = s.aimd.limit
+    for (let i = 0; i < 20; i++) await s.submit('rpc', PRIO.backfill, async () => i)
+    expect(s.endpoint('rpc').aimd.limit).toBeGreaterThan(6)
+    const before = s.endpoint('rpc').aimd.limit
     let first = true
-    const p = s.submit(PRIO.backfill, async () => {
+    const p = s.submit('rpc', PRIO.backfill, async () => {
       if (first) {
         first = false
         throw new Http429()
@@ -96,14 +96,14 @@ describe('scheduler', () => {
     })
     await vi.advanceTimersByTimeAsync(5000)
     await p
-    expect(s.aimd.limit).toBeLessThan(before)
+    expect(s.endpoint('rpc').aimd.limit).toBeLessThan(before)
   })
 
   it('a burst of 429s only cuts the window once', async () => {
     const s = mk(8, 8)
     const tries = new Map<number, number>()
     const all = Array.from({ length: 8 }, (_, i) =>
-      s.submit(PRIO.backfill, async () => {
+      s.submit('rpc', PRIO.backfill, async () => {
         const n = (tries.get(i) ?? 0) + 1
         tries.set(i, n)
         await Promise.resolve()
@@ -111,7 +111,7 @@ describe('scheduler', () => {
       }),
     )
     await vi.advanceTimersByTimeAsync(10)
-    expect(s.aimd.limit).toBe(4)
+    expect(s.endpoint('rpc').aimd.limit).toBe(4)
     await vi.advanceTimersByTimeAsync(5000)
     await Promise.all(all)
   })

@@ -15,8 +15,7 @@ if (!addr) {
 }
 
 const sched = new Scheduler({
-  concurrency: { initial: 2, min: 1, max: 8 },
-  rps: 5,
+  endpoints: { rpc: { concurrency: { initial: 2, min: 1, max: 8 }, rps: 5 } },
   retryable,
   retryAfterMs,
   isCongestion,
@@ -25,7 +24,7 @@ const sched = new Scheduler({
 async function indexOne(s: any) {
   let tx
   try {
-    tx = await sched.submit(PRIO.backfill, () =>
+    tx = await sched.submit('rpc', PRIO.backfill, () =>
       rpc('getTransaction', [
         s.signature,
         { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
@@ -55,7 +54,7 @@ let before: string | undefined = cp?.oldestSig ?? undefined
 if (before) log.info('resuming', { before })
 let done = 0
 while (done < max) {
-  const page: any[] = await sched.submit(PRIO.backfill, () =>
+  const page: any[] = await sched.submit('rpc', PRIO.backfill, () =>
     rpc('getSignaturesForAddress', [addr, { limit: Math.min(100, max - done), before }]),
   )
   if (page.length === 0) break
@@ -72,6 +71,6 @@ while (done < max) {
       set: { oldestSig: before, updatedAt: new Date() },
     })
 }
-log.info('done', { done, window: sched.aimd.limit.toFixed(2) })
+log.info('done', { done, window: sched.endpoint('rpc').aimd.limit.toFixed(2) })
 
 await pool.end()
