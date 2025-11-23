@@ -1,0 +1,64 @@
+import { eq, sql } from 'drizzle-orm'
+import { call } from './client.ts'
+import { db } from './db/client.ts'
+import { signatures, transactions } from './db/schema.ts'
+import { log } from './log.ts'
+import { parseTx } from './parsers/index.ts'
+import { PRIO } from './scheduler/scheduler.ts'
+import { saveRows } from './store.ts'
+
+type SigRow = typeof signatures.$inferSelect
+
+async function processSig(s: SigRow) {
+  const prio = s.source === 'live' ? PRIO.live : PRIO.backfill
+  try {
+    const tx = await call(prio, 'getTransaction', [
+      s.signature,
+      { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
+    ])
+    await db
+      .insert(transactions)
+      .values({
+        signature: s.signature,
+        slot: tx.slot,
+        blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
+        fee: tx.meta.fee,
+        err: tx.meta.err,
+        raw: tx,
+      })
+      .onConflictDoNothing()
+    await saveRows(parseTx(tx, s.signature))
+    await db
+      .update(signatures)
+      .set({ status: 'done', updatedAt: new Date() })
+      .where(eq(signatures.signature, s.signature))
+  } catch (e) {
+    log.warn('failed', { sig: s.signature, err: (e as Error).message })
+    await db
+      .update(signatures)
+      .set({
+        status: 'failed',
+        attempts: sql`${signatures.attempts} + 1`,
+        lastError: (e as Error).message,
+        updatedAt: new Date(),
+      })
+      .where(eq(signatures.signature, s.signature))
+  }
+}
+
+export async function drain(batch = 20) {
+  let n = 0
+  for (;;) {
+    const rows = await db
+      .select()
+      .from(signatures)
+      .where(eq(signatures.status, 'pending'))
+      .orderBy(sql`${signatures.source} = 'live' desc`, sql`${signatures.slot} desc`)
+      .limit(batch)
+    if (!rows.length) break
+    await Promise.all(rows.map(processSig))
+    n += rows.length
+    log.info('drained', { n })
+  }
+  return n
+}
