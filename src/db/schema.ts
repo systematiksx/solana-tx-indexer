@@ -1,5 +1,7 @@
 import {
   bigint,
+  boolean,
+  index,
   integer,
   jsonb,
   numeric,
@@ -21,9 +23,43 @@ export const transactions = pgTable('transactions', {
 
 export const checkpoints = pgTable('checkpoints', {
   address: text('address').primaryKey(),
+  // backfill walks backwards from here (getSignaturesForAddress `before`)
   oldestSig: text('oldest_sig'),
+  oldestSlot: bigint('oldest_slot', { mode: 'number' }),
+  // head catch-up after a restart goes down to here (`until`)
+  newestSig: text('newest_sig'),
+  newestSlot: bigint('newest_slot', { mode: 'number' }),
+  backfillDone: boolean('backfill_done').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+// the work queue. a sig is 'pending' until its tx is fetched + parsed + written
+export const signatures = pgTable(
+  'signatures',
+  {
+    signature: text('signature').primaryKey(),
+    slot: bigint('slot', { mode: 'number' }).notNull(),
+    blockTime: timestamp('block_time', { withTimezone: true }),
+    failed: boolean('failed').notNull().default(false),
+    source: text('source').notNull(), // backfill | live
+    status: text('status').notNull().default('pending'), // pending | done | failed | skipped
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('signatures_status_idx').on(t.status)],
+)
+
+export const accountSignatures = pgTable(
+  'account_signatures',
+  {
+    address: text('address').notNull(),
+    signature: text('signature').notNull(),
+    slot: bigint('slot', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.address, t.signature] })],
+)
 
 export const systemTransfers = pgTable(
   'system_transfers',

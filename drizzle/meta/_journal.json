@@ -29,6 +29,13 @@
       "when": 1763283505581,
       "tag": "0003_normal_thaddeus_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1763930755112,
+      "tag": "0004_opposite_exodus",
+      "breakpoints": true
     }
   ]
 }
