@@ -18,3 +18,12 @@ stack: ts + @solana/kit, postgres, drizzle. docker for pg.
   - N in flight per endpoint, adaptive (aimd like tcp?)
   - live stuff jumps the queue, backfill fills whatever is left
   - on 429 back off the *endpoint*, not just the one request
+
+## 2025-11-24
+queue lives in pg now (`signatures`). backfill only enqueues, worker drains.
+killed it with `docker kill` halfway through a drain: 5 left pending, restart picked them
+up, transfer counts unchanged. upserts + (signature, ix) pks doing their job.
+
+cursors per account:
+- `oldest_sig` -> `before` for going further back
+- `newest_sig` -> `until` for catching up whatever happened while we were down
