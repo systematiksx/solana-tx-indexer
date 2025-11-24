@@ -92,7 +92,7 @@ export async function catchUp(address: string) {
       { limit: PAGE, before, until },
     ])
     if (!page.length) break
-    top ??= page.at(-1)
+    top ??= page[0]
     await enqueue(db, address, page, 'live')
     n += page.length
     before = page.at(-1)!.signature
