@@ -55,9 +55,14 @@ export async function backfill(address: string, limit: number) {
     const last = page.at(-1)
     await db.transaction(async (t) => {
       await enqueue(t, address, page, 'backfill')
-      const set = last
+      const set: Partial<typeof checkpoints.$inferInsert> = last
         ? { oldestSig: last.signature, oldestSlot: last.slot, updatedAt: new Date() }
         : { backfillDone: true, updatedAt: new Date() }
+      // very first page came from the head, so that's where catch-up should stop next time
+      if (!before && !cp?.newestSig && page[0]) {
+        set.newestSig = page[0].signature
+        set.newestSlot = page[0].slot
+      }
       await t
         .insert(checkpoints)
         .values({ address, ...set })
@@ -71,4 +76,33 @@ export async function backfill(address: string, limit: number) {
     before = last.signature
     seen += page.length
   }
+}
+
+// after a restart: everything newer than newest_sig that we missed while down
+export async function catchUp(address: string) {
+  const [cp] = await db.select().from(checkpoints).where(eq(checkpoints.address, address))
+  if (!cp?.newestSig) return 0
+  const until = cp.newestSig
+  let before: string | undefined
+  let top: SigInfo | undefined
+  let n = 0
+  for (;;) {
+    const page = await call<SigInfo[]>(PRIO.live, 'getSignaturesForAddress', [
+      address,
+      { limit: PAGE, before, until },
+    ])
+    if (!page.length) break
+    top ??= page.at(-1)
+    await enqueue(db, address, page, 'live')
+    n += page.length
+    before = page.at(-1)!.signature
+  }
+  if (top) {
+    await db
+      .update(checkpoints)
+      .set({ newestSig: top.signature, newestSlot: top.slot, updatedAt: new Date() })
+      .where(eq(checkpoints.address, address))
+  }
+  log.info('caught up', { address, n })
+  return n
 }

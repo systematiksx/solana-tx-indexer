@@ -1,4 +1,4 @@
-import { backfill } from './backfill.ts'
+import { backfill, catchUp } from './backfill.ts'
 import { pool } from './db/client.ts'
 import { log } from './log.ts'
 import { drain } from './worker.ts'
@@ -10,6 +10,7 @@ if (!addr) {
   process.exit(1)
 }
 
+await catchUp(addr)
 await backfill(addr, max)
 const n = await drain()
 log.info('done', { n })
