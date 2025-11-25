@@ -4,6 +4,7 @@ import { db } from './db/client.ts'
 import { accountSignatures, checkpoints, signatures } from './db/schema.ts'
 import { log } from './log.ts'
 import { PRIO } from './scheduler/scheduler.ts'
+import type { Db, Tx } from './store.ts'
 
 const PAGE = 100
 
@@ -13,9 +14,6 @@ export type SigInfo = {
   blockTime: number | null
   err: unknown
 }
-
-type Db = typeof db
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export async function enqueue(t: Db | Tx, address: string, page: SigInfo[], source: string) {
   if (!page.length) return

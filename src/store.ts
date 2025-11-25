@@ -7,7 +7,10 @@ import type {
   TokenTransferRow,
 } from './parsers/types.ts'
 
-export async function saveRows(rows: ParsedRow[]) {
+export type Db = typeof db
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+export async function saveRows(t: Db | Tx, rows: ParsedRow[]) {
   const sys: SystemTransferRow[] = []
   const tok: TokenTransferRow[] = []
   const bal: BalanceChangeRow[] = []
@@ -16,7 +19,7 @@ export async function saveRows(rows: ParsedRow[]) {
     else if (r.kind === 'token_transfer') tok.push(r)
     else if (r.kind === 'balance_change') bal.push(r)
   }
-  if (sys.length) await db.insert(systemTransfers).values(sys).onConflictDoNothing()
-  if (tok.length) await db.insert(tokenTransfers).values(tok).onConflictDoNothing()
-  if (bal.length) await db.insert(balanceChanges).values(bal).onConflictDoNothing()
+  if (sys.length) await t.insert(systemTransfers).values(sys).onConflictDoNothing()
+  if (tok.length) await t.insert(tokenTransfers).values(tok).onConflictDoNothing()
+  if (bal.length) await t.insert(balanceChanges).values(bal).onConflictDoNothing()
 }

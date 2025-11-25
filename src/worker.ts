@@ -16,22 +16,26 @@ async function processSig(s: SigRow) {
       s.signature,
       { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
     ])
-    await db
-      .insert(transactions)
-      .values({
-        signature: s.signature,
-        slot: tx.slot,
-        blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
-        fee: tx.meta.fee,
-        err: tx.meta.err,
-        raw: tx,
-      })
-      .onConflictDoNothing()
-    await saveRows(parseTx(tx, s.signature))
-    await db
-      .update(signatures)
-      .set({ status: 'done', updatedAt: new Date() })
-      .where(eq(signatures.signature, s.signature))
+    const rows = parseTx(tx, s.signature)
+    // all or nothing, so a kill between writes can't leave a 'pending' sig with half its rows
+    await db.transaction(async (t) => {
+      await t
+        .insert(transactions)
+        .values({
+          signature: s.signature,
+          slot: tx.slot,
+          blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
+          fee: tx.meta.fee,
+          err: tx.meta.err,
+          raw: tx,
+        })
+        .onConflictDoNothing()
+      await saveRows(t, rows)
+      await t
+        .update(signatures)
+        .set({ status: 'done', updatedAt: new Date() })
+        .where(eq(signatures.signature, s.signature))
+    })
   } catch (e) {
     log.warn('failed', { sig: s.signature, err: (e as Error).message })
     await db
