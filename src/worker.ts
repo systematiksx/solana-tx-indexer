@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { call } from './client.ts'
 import { db } from './db/client.ts'
 import { signatures, transactions } from './db/schema.ts'
@@ -56,14 +56,22 @@ async function processSig(s: SigRow) {
 
 export async function drain(batch = 20) {
   let n = 0
+  // a sig that failed goes back to pending; don't hammer it again in the same run
+  const tried: string[] = []
   for (;;) {
     const rows = await db
       .select()
       .from(signatures)
-      .where(eq(signatures.status, 'pending'))
+      .where(
+        and(
+          eq(signatures.status, 'pending'),
+          tried.length ? notInArray(signatures.signature, tried) : undefined,
+        ),
+      )
       .orderBy(sql`${signatures.source} = 'live' desc`, sql`${signatures.slot} desc`)
       .limit(batch)
     if (!rows.length) break
+    tried.push(...rows.map((r) => r.signature))
     await Promise.all(rows.map(processSig))
     n += rows.length
     log.info('drained', { n })

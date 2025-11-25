@@ -20,7 +20,7 @@ export class RpcError extends Error {
   }
 }
 
-async function once(method: string, params: unknown[]) {
+export async function rpc(method: string, params: unknown[]) {
   const res = await fetch(config.rpcUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -45,8 +45,4 @@ export function isCongestion(e: unknown) {
 
 export function retryAfterMs(e: unknown): number | undefined {
   if (e instanceof RpcHttpError && e.retryAfter) return parseInt(e.retryAfter) * 1000
-}
-
-export async function rpc(method: string, params: unknown[]) {
-  return once(method, params)
 }
