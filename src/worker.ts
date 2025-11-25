@@ -9,6 +9,9 @@ import { saveRows } from './store.ts'
 
 type SigRow = typeof signatures.$inferSelect
 
+// the scheduler already retried this a few times. this is retries across runs
+const MAX_ATTEMPTS = 5
+
 async function processSig(s: SigRow) {
   const prio = s.source === 'live' ? PRIO.live : PRIO.backfill
   try {
@@ -37,11 +40,12 @@ async function processSig(s: SigRow) {
         .where(eq(signatures.signature, s.signature))
     })
   } catch (e) {
-    log.warn('failed', { sig: s.signature, err: (e as Error).message })
+    const attempts = s.attempts + 1
+    log.warn('failed', { sig: s.signature, attempts, err: (e as Error).message })
     await db
       .update(signatures)
       .set({
-        status: 'failed',
+        status: attempts >= MAX_ATTEMPTS ? 'failed' : 'pending',
         attempts: sql`${signatures.attempts} + 1`,
         lastError: (e as Error).message,
         updatedAt: new Date(),
