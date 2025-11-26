@@ -3,16 +3,37 @@ import { pool } from './db/client.ts'
 import { log } from './log.ts'
 import { drain } from './worker.ts'
 
-const addr = process.argv[2]
-const max = Number(process.argv[3] ?? 50)
-if (!addr) {
-  console.error('usage: node src/index.ts <address> [max]')
-  process.exit(1)
-}
+const [cmd, ...args] = process.argv.slice(2)
 
-await catchUp(addr)
-await backfill(addr, max)
-const n = await drain()
-log.info('done', { n })
+const usage = `usage:
+  node src/index.ts backfill <address> [limit]
+  node src/index.ts work
+  node src/index.ts status`
+
+switch (cmd) {
+  case 'backfill': {
+    const [addr, limit = '50'] = args
+    if (!addr) {
+      console.error(usage)
+      process.exit(1)
+    }
+    await catchUp(addr)
+    await backfill(addr, Number(limit))
+    const n = await drain()
+    log.info('done', { n })
+    break
+  }
+  case 'work': {
+    const n = await drain()
+    log.info('done', { n })
+    break
+  }
+  case 'status':
+    console.log('todo')
+    break
+  default:
+    console.error(usage)
+    process.exitCode = 1
+}
 
 await pool.end()
