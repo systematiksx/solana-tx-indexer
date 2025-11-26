@@ -1,6 +1,7 @@
 import { backfill, catchUp } from './backfill.ts'
 import { pool } from './db/client.ts'
 import { log } from './log.ts'
+import { printStatus } from './status.ts'
 import { drain } from './worker.ts'
 
 const [cmd, ...args] = process.argv.slice(2)
@@ -29,7 +30,7 @@ switch (cmd) {
     break
   }
   case 'status':
-    console.log('todo')
+    await printStatus()
     break
   default:
     console.error(usage)
