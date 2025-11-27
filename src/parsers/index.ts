@@ -16,9 +16,12 @@ export function parseTx(tx: any, signature: string): ParsedRow[] {
     const ctx: IxCtx = { signature, slot, path, tx }
     rows.push(...parser.parse(ix, ctx))
   }
-  tx.transaction.message.instructions.forEach((ix: any, i: number) => run(ix, `${i}`))
-  for (const group of tx.meta?.innerInstructions ?? []) {
-    group.instructions.forEach((ix: any, j: number) => run(ix, `${group.index}.${j}`))
+  // a failed tx still pays the fee but none of its instructions happened
+  if (!tx.meta?.err) {
+    tx.transaction.message.instructions.forEach((ix: any, i: number) => run(ix, `${i}`))
+    for (const group of tx.meta?.innerInstructions ?? []) {
+      group.instructions.forEach((ix: any, j: number) => run(ix, `${group.index}.${j}`))
+    }
   }
   rows.push(...balanceDiffs(tx, signature))
   return rows
