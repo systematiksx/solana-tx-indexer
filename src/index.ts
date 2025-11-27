@@ -3,9 +3,19 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { db, pool } from './db/client.ts'
 import { log } from './log.ts'
 import { printStatus } from './status.ts'
-import { drain } from './worker.ts'
+import { drain, stop } from './worker.ts'
 
 const [cmd, ...args] = process.argv.slice(2)
+
+// first ctrl-c: finish the in-flight batch and exit. second one: just die
+let signals = 0
+const onSignal = () => {
+  if (++signals > 1) process.exit(130)
+  log.info('stopping, ctrl-c again to force')
+  stop()
+}
+process.on('SIGINT', onSignal)
+process.on('SIGTERM', onSignal)
 
 const usage = `usage:
   node src/index.ts migrate

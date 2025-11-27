@@ -54,11 +54,16 @@ async function processSig(s: SigRow) {
   }
 }
 
+let stopping = false
+export function stop() {
+  stopping = true
+}
+
 export async function drain(batch = 20) {
   let n = 0
   // a sig that failed goes back to pending; don't hammer it again in the same run
   const tried: string[] = []
-  for (;;) {
+  while (!stopping) {
     const rows = await db
       .select()
       .from(signatures)
