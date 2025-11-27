@@ -1,5 +1,6 @@
 import { backfill, catchUp } from './backfill.ts'
-import { pool } from './db/client.ts'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { db, pool } from './db/client.ts'
 import { log } from './log.ts'
 import { printStatus } from './status.ts'
 import { drain } from './worker.ts'
@@ -7,11 +8,16 @@ import { drain } from './worker.ts'
 const [cmd, ...args] = process.argv.slice(2)
 
 const usage = `usage:
+  node src/index.ts migrate
   node src/index.ts backfill <address> [limit]
   node src/index.ts work
   node src/index.ts status`
 
 switch (cmd) {
+  case 'migrate':
+    await migrate(db, { migrationsFolder: './drizzle' })
+    log.info('migrated')
+    break
   case 'backfill': {
     const [addr, limit = '50'] = args
     if (!addr) {
