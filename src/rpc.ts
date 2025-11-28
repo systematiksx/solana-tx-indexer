@@ -25,6 +25,7 @@ export async function rpc(method: string, params: unknown[]) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(config.rpcTimeoutMs),
   })
   if (!res.ok) throw new RpcHttpError(method, res.status, res.headers.get('retry-after'))
   const body = (await res.json()) as any
