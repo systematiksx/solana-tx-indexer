@@ -40,8 +40,12 @@ export function retryable(e: unknown) {
   return true
 }
 
+const isTimeout = (e: unknown) => e instanceof DOMException && e.name === 'TimeoutError'
+
+// timeouts count as congestion too: same as a lost packet in tcp, the endpoint is
+// drowning and more parallelism won't help
 export function isCongestion(e: unknown) {
-  return e instanceof RpcHttpError && e.status === 429
+  return (e instanceof RpcHttpError && e.status === 429) || isTimeout(e)
 }
 
 export function retryAfterMs(e: unknown): number | undefined {
