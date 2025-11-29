@@ -23,6 +23,8 @@ async function processSig(s: SigRow) {
       s.signature,
       { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
     ])
+    // null = node doesn't have it (yet). happens for very fresh sigs
+    if (!tx) throw new Error('tx not found')
     const rows = parseTx(tx, s.signature)
     // all or nothing, so a kill between writes can't leave a 'pending' sig with half its rows
     await db.transaction(async (t) => {
