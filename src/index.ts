@@ -1,5 +1,6 @@
 import { backfill, catchUp } from './backfill.ts'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { sched } from './client.ts'
 import { db, pool } from './db/client.ts'
 import { log } from './log.ts'
 import { printStatus } from './status.ts'
@@ -16,6 +17,8 @@ const onSignal = () => {
 }
 process.on('SIGINT', onSignal)
 process.on('SIGTERM', onSignal)
+
+setInterval(() => log.info('sched', sched.stats()), 10_000).unref()
 
 const usage = `usage:
   node src/index.ts migrate

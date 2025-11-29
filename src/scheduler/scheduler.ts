@@ -40,6 +40,7 @@ class Endpoint {
   queues: Task[][] = [[], []]
   wake: NodeJS.Timeout | undefined
   wakeAt = Infinity
+  counts = { ok: 0, retried: 0, failed: 0, congested: 0 }
 
   constructor(name: string, o: EndpointOpts) {
     this.name = name
@@ -87,6 +88,21 @@ export class Scheduler {
     })
   }
 
+  stats() {
+    const out: Record<string, unknown> = {}
+    for (const ep of this.eps.values()) {
+      out[ep.name] = {
+        window: ep.aimd.window,
+        limit: Number(ep.aimd.limit.toFixed(2)),
+        inFlight: ep.inFlight,
+        pending: ep.pending,
+        pausedMs: Math.max(0, ep.pausedUntil - Date.now()),
+        ...ep.counts,
+      }
+    }
+    return out
+  }
+
   get pending() {
     let n = 0
     for (const ep of this.eps.values()) n += ep.pending
@@ -127,6 +143,7 @@ export class Scheduler {
     t.run().then(
       (v) => {
         ep.inFlight--
+        ep.counts.ok++
         ep.aimd.onSuccess()
         t.resolve(v)
         this.pump(ep)
@@ -140,13 +157,18 @@ export class Scheduler {
   }
 
   private failed(ep: Endpoint, t: Task, e: unknown) {
-    if (t.attempt >= this.opts.maxAttempts || !this.opts.retryable(e)) return t.reject(e)
+    if (t.attempt >= this.opts.maxAttempts || !this.opts.retryable(e)) {
+      ep.counts.failed++
+      return t.reject(e)
+    }
+    ep.counts.retried++
     const delay = Math.max(
       this.opts.retryAfterMs(e) ?? 0,
       backoffDelay(t.attempt, this.opts.baseDelayMs, this.opts.maxDelayMs),
     )
     t.attempt++
     if (this.opts.isCongestion(e)) {
+      ep.counts.congested++
       ep.aimd.onCongestion(t.startedAt, Date.now())
       this.pauseFor(ep, delay)
     }
