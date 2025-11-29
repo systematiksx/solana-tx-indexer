@@ -1,6 +1,7 @@
 import { backfill, catchUp } from './backfill.ts'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { sched } from './client.ts'
+import { config } from './config.ts'
 import { db, pool } from './db/client.ts'
 import { log } from './log.ts'
 import { printStatus } from './status.ts'
@@ -22,7 +23,7 @@ setInterval(() => log.info('sched', sched.stats()), 10_000).unref()
 
 const usage = `usage:
   node src/index.ts migrate
-  node src/index.ts backfill <address> [limit]
+  node src/index.ts backfill [address] [limit]   (default: $ACCOUNTS, $BACKFILL_LIMIT)
   node src/index.ts work
   node src/index.ts status`
 
@@ -32,13 +33,16 @@ switch (cmd) {
     log.info('migrated')
     break
   case 'backfill': {
-    const [addr, limit = '50'] = args
-    if (!addr) {
-      console.error(usage)
+    const accounts = args[0] ? [args[0]] : config.accounts
+    const limit = Number(args[1] ?? config.backfillLimit)
+    if (!accounts.length) {
+      console.error('no accounts (set ACCOUNTS or pass one)\n' + usage)
       process.exit(1)
     }
-    await catchUp(addr)
-    await backfill(addr, Number(limit))
+    for (const a of accounts) {
+      await catchUp(a)
+      await backfill(a, limit)
+    }
     const n = await drain()
     log.info('done', { n })
     break
