@@ -4,6 +4,7 @@ import { db } from './db/client.ts'
 import { signatures, transactions } from './db/schema.ts'
 import { log } from './log.ts'
 import { parseTx } from './parsers/index.ts'
+import { RpcError } from './rpc.ts'
 import { PRIO } from './scheduler/scheduler.ts'
 import { saveRows } from './store.ts'
 
@@ -11,6 +12,9 @@ type SigRow = typeof signatures.$inferSelect
 
 // the scheduler already retried this a few times. this is retries across runs
 const MAX_ATTEMPTS = 5
+
+// "Transaction version (N) is not supported by the requesting client". retrying won't help
+const UNSUPPORTED_VERSION = -32015
 
 async function processSig(s: SigRow) {
   const prio = s.source === 'live' ? PRIO.live : PRIO.backfill
@@ -40,6 +44,14 @@ async function processSig(s: SigRow) {
         .where(eq(signatures.signature, s.signature))
     })
   } catch (e) {
+    if (e instanceof RpcError && e.code === UNSUPPORTED_VERSION) {
+      log.info('skip, unsupported tx version', { sig: s.signature })
+      await db
+        .update(signatures)
+        .set({ status: 'skipped', lastError: e.message, updatedAt: new Date() })
+        .where(eq(signatures.signature, s.signature))
+      return
+    }
     const attempts = s.attempts + 1
     log.warn('failed', { sig: s.signature, attempts, err: (e as Error).message })
     await db
