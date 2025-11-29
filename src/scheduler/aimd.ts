@@ -38,6 +38,7 @@ export class Aimd {
   onCongestion(startedAt: number, now: number): boolean {
     if (startedAt <= this.lastCut) return false
     this.limit = Math.max(this.min, this.limit * this.decrease)
+    console.log('AIMD CUT', this.limit, startedAt, now)
     this.lastCut = now
     return true
   }
