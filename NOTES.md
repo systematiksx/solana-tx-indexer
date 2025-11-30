@@ -27,3 +27,17 @@ up, transfer counts unchanged. upserts + (signature, ix) pks doing their job.
 cursors per account:
 - `oldest_sig` -> `before` for going further back
 - `newest_sig` -> `until` for catching up whatever happened while we were down
+
+## 2025-11-30
+tried the pyusd mint (2b1kV6...) with limit 10, token-2022 transferChecked rows look right,
+mint lookup for plain `transfer` via token balances works (usdc legs in a swap).
+
+some txs come back with "Transaction version (N) is not supported" -> status=skipped.
+
+todo
+- [ ] live tail (logsSubscribe)
+- [ ] confirmed -> finalized. right now everything is fetched at finalized (default), so
+      the tail will be the first thing that sees confirmed-only txs
+- [ ] jsonParsed is lazy. `info` is untyped and huge. decode raw ix data ourselves?
+- [ ] stake program parser
+- [ ] tests beyond the scheduler? meh
