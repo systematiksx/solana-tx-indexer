@@ -21,7 +21,13 @@ async function processSig(s: SigRow) {
   try {
     const tx = await call(prio, 'getTransaction', [
       s.signature,
-      { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
+      {
+        encoding: 'jsonParsed',
+        maxSupportedTransactionVersion: 0,
+        // live sigs come from a confirmed subscription, finalized would just return null for ~15s
+        // TODO these never get re-checked once finalized
+        commitment: s.source === 'live' ? 'confirmed' : 'finalized',
+      },
     ])
     // null = node doesn't have it (yet). happens for very fresh sigs
     if (!tx) throw new Error('tx not found')
@@ -96,4 +102,25 @@ export async function drain(batch = 20) {
     log.info('drained', { n })
   }
   return n
+}
+
+let wake: (() => void) | undefined
+export function nudge() {
+  wake?.()
+}
+
+// drain forever. sleeps when the queue is empty until nudged (new live sig) or 2s pass
+export async function workLoop() {
+  while (!stopping) {
+    await drain()
+    if (stopping) break
+    await new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, 2000)
+      wake = () => {
+        clearTimeout(t)
+        resolve()
+      }
+    })
+    wake = undefined
+  }
 }

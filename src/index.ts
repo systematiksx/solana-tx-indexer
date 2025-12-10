@@ -5,7 +5,8 @@ import { config } from './config.ts'
 import { db, pool } from './db/client.ts'
 import { log } from './log.ts'
 import { printStatus } from './status.ts'
-import { drain, stop } from './worker.ts'
+import { startTail } from './tail.ts'
+import { drain, stop, workLoop } from './worker.ts'
 
 const [cmd, ...args] = process.argv.slice(2)
 
@@ -25,7 +26,7 @@ const usage = `usage:
   node src/index.ts migrate
   node src/index.ts backfill [address] [limit]   (default: $ACCOUNTS, $BACKFILL_LIMIT)
   node src/index.ts work
-  node src/index.ts status`
+  node src/index.ts tail [address...]  node src/index.ts status`
 
 switch (cmd) {
   case 'migrate':
@@ -50,6 +51,12 @@ switch (cmd) {
   case 'work': {
     const n = await drain()
     log.info('done', { n })
+    break
+  }
+  case 'tail': {
+    const accounts = args.length ? args : config.accounts
+    for (const a of accounts) startTail(a)
+    await workLoop()
     break
   }
   case 'status':
