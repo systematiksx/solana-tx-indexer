@@ -2,12 +2,19 @@ import { enqueue } from './backfill.ts'
 import { config } from './config.ts'
 import { db } from './db/client.ts'
 import { log } from './log.ts'
+import { backoffDelay } from './scheduler/backoff.ts'
 import { nudge } from './worker.ts'
 
 export type LogsValue = { signature: string; err: unknown; logs: string[] }
 
+type Hooks = {
+  onSig: (v: LogsValue, slot: number) => void
+  onSubscribed?: () => void
+  onClose?: () => void
+}
+
 // node 22+ has a global WebSocket, no ws dep needed
-export function subscribeLogs(address: string, onSig: (v: LogsValue, slot: number) => void) {
+export function subscribeLogs(address: string, hooks: Hooks) {
   const ws = new WebSocket(config.wsUrl)
   ws.addEventListener('open', () => {
     ws.send(
@@ -23,23 +30,56 @@ export function subscribeLogs(address: string, onSig: (v: LogsValue, slot: numbe
     const msg = JSON.parse(String(ev.data))
     if (msg.id === 1) {
       log.info('subscribed', { address, sub: msg.result })
+      hooks.onSubscribed?.()
       return
     }
     if (msg.method === 'logsNotification') {
       const { context, value } = msg.params.result
-      onSig(value, context.slot)
+      hooks.onSig(value, context.slot)
     }
   })
-  ws.addEventListener('close', (ev) => log.warn('ws closed', { address, code: ev.code }))
+  ws.addEventListener('close', (ev) => {
+    log.warn('ws closed', { address, code: ev.code })
+    hooks.onClose?.()
+  })
   ws.addEventListener('error', () => log.warn('ws error', { address }))
   return ws
 }
 
 export function startTail(address: string) {
-  return subscribeLogs(address, (v, slot) => {
+  let attempt = 0
+  let closed = false
+  let ws: WebSocket | undefined
+
+  const onSig = (v: LogsValue, slot: number) => {
     log.debug('live sig', { address, sig: v.signature, slot })
     enqueue(db, address, [{ signature: v.signature, slot, blockTime: null, err: v.err }], 'live')
       .then(nudge)
       .catch((e) => log.error('enqueue failed', { err: (e as Error).message }))
-  })
+  }
+
+  const connect = () => {
+    ws = subscribeLogs(address, {
+      onSig,
+      onSubscribed: () => {
+        attempt = 0
+      },
+      onClose: () => {
+        if (closed) return
+        // helius drops idle sockets after a while, and there's no ping() on the
+        // browser-style WebSocket. so just reconnect
+        const delay = 500 + backoffDelay(++attempt, 1000, 30_000)
+        log.info('reconnecting', { address, attempt, delay })
+        setTimeout(connect, delay)
+      },
+    })
+  }
+  connect()
+
+  return {
+    close() {
+      closed = true
+      ws?.close()
+    },
+  }
 }
