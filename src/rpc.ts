@@ -50,4 +50,5 @@ export function isCongestion(e: unknown) {
 
 export function retryAfterMs(e: unknown): number | undefined {
   if (e instanceof RpcHttpError && e.retryAfter) return parseInt(e.retryAfter) * 1000
+  return undefined
 }

@@ -33,15 +33,17 @@ function balanceDiffs(tx: any, signature: string): ParsedRow[] {
   const keys = tx.transaction.message.accountKeys
   const out: ParsedRow[] = []
   for (let i = 0; i < keys.length; i++) {
-    if (pre[i] === undefined || pre[i] === post[i]) continue
+    const a = pre[i]
+    const b = post[i]
+    if (a === undefined || b === undefined || a === b) continue
     out.push({
       kind: 'balance_change',
       signature,
       address: keys[i].pubkey,
       slot: tx.slot,
-      pre: BigInt(pre[i]),
-      post: BigInt(post[i]),
-      delta: BigInt(post[i]) - BigInt(pre[i]),
+      pre: BigInt(a),
+      post: BigInt(b),
+      delta: BigInt(b) - BigInt(a),
     })
   }
   return out

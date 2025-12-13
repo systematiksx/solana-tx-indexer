@@ -54,6 +54,13 @@ class Endpoint {
 
   next(): Task | undefined {
     for (const q of this.queues) if (q.length) return q.shift()
+    return undefined
+  }
+
+  queue(p: Prio): Task[] {
+    const q = this.queues[p]
+    if (!q) throw new Error(`bad prio ${p}`)
+    return q
   }
 }
 
@@ -83,7 +90,7 @@ export class Scheduler {
   submit<T>(endpoint: string, prio: Prio, run: () => Promise<T>): Promise<T> {
     const ep = this.endpoint(endpoint)
     return new Promise<T>((resolve, reject) => {
-      ep.queues[prio].push({ prio, run, attempt: 1, startedAt: 0, resolve, reject })
+      ep.queue(prio).push({ prio, run, attempt: 1, startedAt: 0, resolve, reject })
       this.pump(ep)
     })
   }
@@ -173,7 +180,7 @@ export class Scheduler {
       this.pauseFor(ep, delay)
     }
     setTimeout(() => {
-      ep.queues[t.prio].unshift(t)
+      ep.queue(t.prio).unshift(t)
       this.pump(ep)
     }, delay)
   }
