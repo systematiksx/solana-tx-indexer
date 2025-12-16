@@ -26,7 +26,8 @@ const usage = `usage:
   node src/index.ts migrate
   node src/index.ts backfill [address] [limit]   (default: $ACCOUNTS, $BACKFILL_LIMIT)
   node src/index.ts work
-  node src/index.ts tail [address...]  node src/index.ts status`
+  node src/index.ts tail [address...]
+  node src/index.ts run  node src/index.ts status`
 
 switch (cmd) {
   case 'migrate':
@@ -55,8 +56,23 @@ switch (cmd) {
   }
   case 'tail': {
     const accounts = args.length ? args : config.accounts
-    for (const a of accounts) startTail(a)
+    const tails = accounts.map(startTail)
     await workLoop()
+    tails.forEach((t) => t.close())
+    break
+  }
+  // the real thing: tail + backfill + worker, all accounts
+  case 'run': {
+    const accounts = config.accounts
+    if (!accounts.length) {
+      console.error('set ACCOUNTS')
+      process.exit(1)
+    }
+    const tails = accounts.map(startTail)
+    const worker = workLoop()
+    for (const a of accounts) await backfill(a, config.backfillLimit)
+    await worker
+    tails.forEach((t) => t.close())
     break
   }
   case 'status':
