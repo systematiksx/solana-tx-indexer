@@ -1,4 +1,4 @@
-import { enqueue } from './backfill.ts'
+import { catchUp, enqueue } from './backfill.ts'
 import { config } from './config.ts'
 import { db } from './db/client.ts'
 import { log } from './log.ts'
@@ -63,6 +63,9 @@ export function startTail(address: string) {
       onSig,
       onSubscribed: () => {
         attempt = 0
+        // subscription is live now, so anything older than this moment that we missed
+        // (first start, or the socket was down) is covered by walking back to newest_sig
+        catchUp(address).catch((e) => log.error('catch up failed', { address, err: (e as Error).message }))
       },
       onClose: () => {
         if (closed) return
