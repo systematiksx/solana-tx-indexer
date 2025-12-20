@@ -41,3 +41,15 @@ todo
 - [ ] jsonParsed is lazy. `info` is untyped and huge. decode raw ix data ourselves?
 - [ ] stake program parser
 - [ ] tests beyond the scheduler? meh
+
+## 2025-12-20
+tail works: logsSubscribe per account (mentions only takes ONE address, so one socket each),
+sig -> queue as source=live -> worker picks live first. reconnects with backoff, and every
+(re)subscribe walks back to newest_sig so the gap while disconnected gets filled.
+
+tried processed commitment for the tail, reverted. getTransaction needs >= confirmed.
+
+over xmas maybe:
+- [ ] drop jsonParsed, decode raw instructions (system, token, stake)
+- [ ] commitment column + promote confirmed -> finalized
+- [ ] stake parser
