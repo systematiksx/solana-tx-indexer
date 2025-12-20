@@ -22,8 +22,7 @@ export function subscribeLogs(address: string, hooks: Hooks) {
         jsonrpc: '2.0',
         id: 1,
         method: 'logsSubscribe',
-        // processed shows up ~400ms+ earlier than confirmed
-        params: [{ mentions: [address] }, { commitment: 'processed' }],
+        params: [{ mentions: [address] }, { commitment: 'confirmed' }],
       }),
     )
   })
