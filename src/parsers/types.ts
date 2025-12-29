@@ -1,10 +1,4 @@
-export type IxCtx = {
-  signature: string
-  slot: number
-  // "3" for outer ix 3, "3.1" for the second inner ix under it
-  path: string
-  tx: any
-}
+import type { NormalizedTx, RawIx } from './normalize.ts'
 
 export type SystemTransferRow = {
   kind: 'system_transfer'
@@ -46,5 +40,5 @@ export type ParsedRow = SystemTransferRow | TokenTransferRow | BalanceChangeRow
 export interface Parser {
   name: string
   programIds: string[]
-  parse(ix: any, ctx: IxCtx): ParsedRow[]
+  parse(ix: RawIx, tx: NormalizedTx): ParsedRow[]
 }
