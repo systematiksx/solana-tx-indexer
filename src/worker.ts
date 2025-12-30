@@ -4,6 +4,8 @@ import { db } from './db/client.ts'
 import { signatures, transactions } from './db/schema.ts'
 import { log } from './log.ts'
 import { parseTx } from './parsers/index.ts'
+import { normalize } from './parsers/normalize.ts'
+import type { TxJson } from './rpc-types.ts'
 import { RpcError } from './rpc.ts'
 import { PRIO } from './scheduler/scheduler.ts'
 import { saveRows } from './store.ts'
@@ -19,10 +21,10 @@ const UNSUPPORTED_VERSION = -32015
 async function processSig(s: SigRow) {
   const prio = s.source === 'live' ? PRIO.live : PRIO.backfill
   try {
-    const tx = await call(prio, 'getTransaction', [
+    const raw = await call<TxJson | null>(prio, 'getTransaction', [
       s.signature,
       {
-        encoding: 'jsonParsed',
+        encoding: 'json',
         maxSupportedTransactionVersion: 0,
         // live sigs come from a confirmed subscription, finalized would just return null for ~15s
         // TODO these never get re-checked once finalized
@@ -30,8 +32,9 @@ async function processSig(s: SigRow) {
       },
     ])
     // null = node doesn't have it (yet). happens for very fresh sigs
-    if (!tx) throw new Error('tx not found')
-    const rows = parseTx(tx, s.signature)
+    if (!raw) throw new Error('tx not found')
+    const tx = normalize(raw, s.signature)
+    const rows = parseTx(tx)
     // all or nothing, so a kill between writes can't leave a 'pending' sig with half its rows
     await db.transaction(async (t) => {
       await t
@@ -40,9 +43,9 @@ async function processSig(s: SigRow) {
           signature: s.signature,
           slot: tx.slot,
           blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
-          fee: tx.meta.fee,
-          err: tx.meta.err,
-          raw: tx,
+          fee: tx.fee,
+          err: tx.err,
+          raw,
         })
         .onConflictDoNothing()
       await saveRows(t, rows)

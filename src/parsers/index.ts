@@ -1,45 +1,43 @@
+import { log } from '../log.ts'
+import type { NormalizedTx } from './normalize.ts'
 import { systemParser } from './system.ts'
 import { tokenParser } from './token.ts'
-import type { IxCtx, ParsedRow, Parser } from './types.ts'
+import type { ParsedRow, Parser } from './types.ts'
 
 const parsers: Parser[] = [systemParser, tokenParser]
 
 const byProgram = new Map<string, Parser>()
 for (const p of parsers) for (const id of p.programIds) byProgram.set(id, p)
 
-export function parseTx(tx: any, signature: string): ParsedRow[] {
+export function parseTx(tx: NormalizedTx): ParsedRow[] {
   const rows: ParsedRow[] = []
-  const slot = tx.slot
-  const run = (ix: any, path: string) => {
-    const parser = byProgram.get(ix.programId)
-    if (!parser) return
-    const ctx: IxCtx = { signature, slot, path, tx }
-    rows.push(...parser.parse(ix, ctx))
-  }
   // a failed tx still pays the fee but none of its instructions happened
-  if (!tx.meta?.err) {
-    tx.transaction.message.instructions.forEach((ix: any, i: number) => run(ix, `${i}`))
-    for (const group of tx.meta?.innerInstructions ?? []) {
-      group.instructions.forEach((ix: any, j: number) => run(ix, `${group.index}.${j}`))
+  if (!tx.err) {
+    for (const ix of tx.instructions) {
+      const parser = byProgram.get(ix.programId)
+      if (!parser) continue
+      try {
+        rows.push(...parser.parse(ix, tx))
+      } catch (e) {
+        // malformed/short data shouldn't take the whole tx down
+        log.warn('parse failed', { parser: parser.name, sig: tx.signature, ix: ix.path, err: (e as Error).message })
+      }
     }
   }
-  rows.push(...balanceDiffs(tx, signature))
+  rows.push(...balanceDiffs(tx))
   return rows
 }
 
-function balanceDiffs(tx: any, signature: string): ParsedRow[] {
-  const pre: number[] = tx.meta?.preBalances ?? []
-  const post: number[] = tx.meta?.postBalances ?? []
-  const keys = tx.transaction.message.accountKeys
+function balanceDiffs(tx: NormalizedTx): ParsedRow[] {
   const out: ParsedRow[] = []
-  for (let i = 0; i < keys.length; i++) {
-    const a = pre[i]
-    const b = post[i]
+  for (let i = 0; i < tx.accountKeys.length; i++) {
+    const a = tx.preBalances[i]
+    const b = tx.postBalances[i]
     if (a === undefined || b === undefined || a === b) continue
     out.push({
       kind: 'balance_change',
-      signature,
-      address: keys[i].pubkey,
+      signature: tx.signature,
+      address: tx.accountKeys[i]!,
       slot: tx.slot,
       pre: BigInt(a),
       post: BigInt(b),
