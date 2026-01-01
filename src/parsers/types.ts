@@ -35,7 +35,20 @@ export type BalanceChangeRow = {
   delta: bigint
 }
 
-export type ParsedRow = SystemTransferRow | TokenTransferRow | BalanceChangeRow
+export type StakeOpRow = {
+  kind: 'stake_op'
+  signature: string
+  ix: string
+  slot: number
+  op: string
+  stakeAccount: string
+  voteAccount: string | null
+  authority: string | null
+  destination: string | null
+  lamports: bigint | null
+}
+
+export type ParsedRow = SystemTransferRow | TokenTransferRow | BalanceChangeRow | StakeOpRow
 
 export interface Parser {
   name: string
