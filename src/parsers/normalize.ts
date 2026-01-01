@@ -29,7 +29,10 @@ export type NormalizedTx = {
 export function normalize(raw: TxJson, signature: string): NormalizedTx {
   const msg = raw.transaction.message
   const meta = raw.meta
-  const keys = msg.accountKeys
+  // v0: indexes past the static keys point into the lookup tables. the rpc resolves them
+  // for us in meta.loadedAddresses, order is static ++ writable ++ readonly
+  const loaded = meta?.loadedAddresses
+  const keys = loaded ? [...msg.accountKeys, ...loaded.writable, ...loaded.readonly] : msg.accountKeys
 
   const key = (i: number) => {
     const k = keys[i]
