@@ -36,6 +36,13 @@
       "when": 1763930755112,
       "tag": "0004_opposite_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1767269249449,
+      "tag": "0005_nebulous_mauler",
+      "breakpoints": true
     }
   ]
 }

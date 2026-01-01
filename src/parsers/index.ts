@@ -1,10 +1,11 @@
 import { log } from '../log.ts'
 import type { NormalizedTx } from './normalize.ts'
+import { stakeParser } from './stake.ts'
 import { systemParser } from './system.ts'
 import { tokenParser } from './token.ts'
 import type { ParsedRow, Parser } from './types.ts'
 
-const parsers: Parser[] = [systemParser, tokenParser]
+const parsers: Parser[] = [systemParser, tokenParser, stakeParser]
 
 const byProgram = new Map<string, Parser>()
 for (const p of parsers) for (const id of p.programIds) byProgram.set(id, p)

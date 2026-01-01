@@ -105,3 +105,19 @@ export const balanceChanges = pgTable(
   },
   (t) => [primaryKey({ columns: [t.signature, t.address] })],
 )
+
+export const stakeOps = pgTable(
+  'stake_ops',
+  {
+    signature: text('signature').notNull(),
+    ix: text('ix').notNull(),
+    slot: bigint('slot', { mode: 'number' }).notNull(),
+    op: text('op').notNull(),
+    stakeAccount: text('stake_account').notNull(),
+    voteAccount: text('vote_account'),
+    authority: text('authority'),
+    destination: text('destination'),
+    lamports: bigint('lamports', { mode: 'bigint' }),
+  },
+  (t) => [primaryKey({ columns: [t.signature, t.ix] })],
+)
