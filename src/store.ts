@@ -1,6 +1,13 @@
-import { sql, type Column } from 'drizzle-orm'
+import { eq, sql, type Column } from 'drizzle-orm'
 import { db } from './db/client.ts'
-import { balanceChanges, stakeOps, systemTransfers, tokenTransfers } from './db/schema.ts'
+import {
+  balanceChanges,
+  signatures,
+  stakeOps,
+  systemTransfers,
+  tokenTransfers,
+  transactions,
+} from './db/schema.ts'
 import type {
   BalanceChangeRow,
   ParsedRow,
@@ -32,3 +39,14 @@ export async function saveRows(t: Db | Tx, rows: ParsedRow[]) {
 // for upserts: finalized wins, never go back to confirmed
 export const maxCommitment = (col: Column) =>
   sql`case when ${col} = 'finalized' or excluded.commitment = 'finalized' then 'finalized' else 'confirmed' end`
+
+export async function dropSig(t: Db | Tx, sig: string) {
+  for (const tbl of [systemTransfers, tokenTransfers, balanceChanges, stakeOps]) {
+    await t.delete(tbl).where(eq(tbl.signature, sig))
+  }
+  await t.delete(transactions).where(eq(transactions.signature, sig))
+  await t
+    .update(signatures)
+    .set({ status: 'dropped', updatedAt: new Date() })
+    .where(eq(signatures.signature, sig))
+}
