@@ -3,7 +3,7 @@ import { backoffDelay } from './backoff.ts'
 import { TokenBucket } from './token-bucket.ts'
 
 // lower number = more urgent
-export const PRIO = { live: 0, backfill: 1 } as const
+export const PRIO = { live: 0, finalize: 1, backfill: 2 } as const
 export type Prio = (typeof PRIO)[keyof typeof PRIO]
 
 type Task = {
@@ -37,7 +37,7 @@ class Endpoint {
   readonly bucket: TokenBucket | undefined
   inFlight = 0
   pausedUntil = 0
-  queues: Task[][] = [[], []]
+  queues: Task[][] = Object.values(PRIO).map(() => [])
   wake: NodeJS.Timeout | undefined
   wakeAt = Infinity
   counts = { ok: 0, retried: 0, failed: 0, congested: 0 }

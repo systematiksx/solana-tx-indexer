@@ -3,6 +3,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { sched } from './client.ts'
 import { config } from './config.ts'
 import { db, pool } from './db/client.ts'
+import { finalizerLoop } from './finalizer.ts'
 import { log } from './log.ts'
 import { printStatus } from './status.ts'
 import { startTail } from './tail.ts'
@@ -12,10 +13,12 @@ const [cmd, ...args] = process.argv.slice(2)
 
 // first ctrl-c: finish the in-flight batch and exit. second one: just die
 let signals = 0
+const shutdown = new AbortController()
 const onSignal = () => {
   if (++signals > 1) process.exit(130)
   log.info('stopping, ctrl-c again to force')
   stop()
+  shutdown.abort()
 }
 process.on('SIGINT', onSignal)
 process.on('SIGTERM', onSignal)
@@ -57,8 +60,10 @@ switch (cmd) {
   case 'tail': {
     const accounts = args.length ? args : config.accounts
     const tails = accounts.map(startTail)
+    const fin = finalizerLoop(shutdown.signal)
     await workLoop()
     tails.forEach((t) => t.close())
+    await fin
     break
   }
   // the real thing: tail + backfill + worker, all accounts
@@ -70,9 +75,11 @@ switch (cmd) {
     }
     const tails = accounts.map(startTail)
     const worker = workLoop()
+    const fin = finalizerLoop(shutdown.signal)
     for (const a of accounts) await backfill(a, config.backfillLimit)
     await worker
     tails.forEach((t) => t.close())
+    await fin
     break
   }
   case 'status':
