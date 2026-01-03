@@ -53,7 +53,8 @@ export function startTail(address: string) {
 
   const onSig = (v: LogsValue, slot: number) => {
     log.debug('live sig', { address, sig: v.signature, slot })
-    enqueue(db, address, [{ signature: v.signature, slot, blockTime: null, err: v.err }], 'live')
+    const sig = { signature: v.signature, slot, blockTime: null, err: v.err }
+    enqueue(db, address, [sig], 'live', 'confirmed')
       .then(nudge)
       .catch((e) => log.error('enqueue failed', { err: (e as Error).message }))
   }

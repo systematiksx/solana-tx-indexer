@@ -15,7 +15,13 @@ export type SigInfo = {
   err: unknown
 }
 
-export async function enqueue(t: Db | Tx, address: string, page: SigInfo[], source: string) {
+export async function enqueue(
+  t: Db | Tx,
+  address: string,
+  page: SigInfo[],
+  source: 'backfill' | 'live',
+  commitment: 'confirmed' | 'finalized' = 'finalized',
+) {
   if (!page.length) return
   await t
     .insert(signatures)
@@ -26,6 +32,7 @@ export async function enqueue(t: Db | Tx, address: string, page: SigInfo[], sour
         blockTime: s.blockTime ? new Date(s.blockTime * 1000) : null,
         failed: s.err != null,
         source,
+        commitment,
       })),
     )
     .onConflictDoNothing()

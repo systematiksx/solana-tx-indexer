@@ -26,9 +26,9 @@ async function processSig(s: SigRow) {
       {
         encoding: 'json',
         maxSupportedTransactionVersion: 0,
-        // live sigs come from a confirmed subscription, finalized would just return null for ~15s
-        // TODO these never get re-checked once finalized
-        commitment: s.source === 'live' ? 'confirmed' : 'finalized',
+        // live sigs come from a confirmed subscription, finalized would just return null for ~15s.
+        // the finalizer promotes them later
+        commitment: s.commitment,
       },
     ])
     // null = node doesn't have it (yet). happens for very fresh sigs
@@ -45,6 +45,7 @@ async function processSig(s: SigRow) {
           blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
           fee: tx.fee,
           err: tx.err,
+          commitment: s.commitment,
           raw,
         })
         .onConflictDoNothing()

@@ -17,6 +17,7 @@ export const transactions = pgTable('transactions', {
   blockTime: timestamp('block_time', { withTimezone: true }),
   fee: integer('fee').notNull(),
   err: jsonb('err'),
+  commitment: text('commitment').notNull().default('finalized'),
   raw: jsonb('raw').notNull(),
   indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -42,6 +43,7 @@ export const signatures = pgTable(
     blockTime: timestamp('block_time', { withTimezone: true }),
     failed: boolean('failed').notNull().default(false),
     source: text('source').notNull(), // backfill | live
+    commitment: text('commitment').notNull().default('finalized'), // confirmed | finalized
     status: text('status').notNull().default('pending'), // pending | done | failed | skipped
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
