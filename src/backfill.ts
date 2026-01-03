@@ -4,7 +4,7 @@ import { db } from './db/client.ts'
 import { accountSignatures, checkpoints, signatures } from './db/schema.ts'
 import { log } from './log.ts'
 import { PRIO } from './scheduler/scheduler.ts'
-import type { Db, Tx } from './store.ts'
+import { maxCommitment, type Db, type Tx } from './store.ts'
 
 const PAGE = 100
 
@@ -35,7 +35,10 @@ export async function enqueue(
         commitment,
       })),
     )
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: signatures.signature,
+      set: { commitment: maxCommitment(signatures.commitment) },
+    })
   await t
     .insert(accountSignatures)
     .values(page.map((s) => ({ address, signature: s.signature, slot: s.slot })))

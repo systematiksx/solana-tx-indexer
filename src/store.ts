@@ -1,3 +1,4 @@
+import { sql, type Column } from 'drizzle-orm'
 import { db } from './db/client.ts'
 import { balanceChanges, stakeOps, systemTransfers, tokenTransfers } from './db/schema.ts'
 import type {
@@ -27,3 +28,7 @@ export async function saveRows(t: Db | Tx, rows: ParsedRow[]) {
   if (bal.length) await t.insert(balanceChanges).values(bal).onConflictDoNothing()
   if (stake.length) await t.insert(stakeOps).values(stake).onConflictDoNothing()
 }
+
+// for upserts: finalized wins, never go back to confirmed
+export const maxCommitment = (col: Column) =>
+  sql`case when ${col} = 'finalized' or excluded.commitment = 'finalized' then 'finalized' else 'confirmed' end`

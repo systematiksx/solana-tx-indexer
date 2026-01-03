@@ -8,7 +8,7 @@ import { normalize } from './parsers/normalize.ts'
 import type { TxJson } from './rpc-types.ts'
 import { RpcError } from './rpc.ts'
 import { PRIO } from './scheduler/scheduler.ts'
-import { saveRows } from './store.ts'
+import { maxCommitment, saveRows } from './store.ts'
 
 type SigRow = typeof signatures.$inferSelect
 
@@ -48,7 +48,10 @@ async function processSig(s: SigRow) {
           commitment: s.commitment,
           raw,
         })
-        .onConflictDoNothing()
+        .onConflictDoUpdate({
+          target: transactions.signature,
+          set: { commitment: maxCommitment(transactions.commitment) },
+        })
       await saveRows(t, rows)
       await t
         .update(signatures)
