@@ -16,14 +16,14 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "@types/node": "24.10.0",
-    "@types/pg": "8.15.6",
-    "drizzle-kit": "0.31.6",
+    "@types/node": "24.10.4",
+    "@types/pg": "8.16.0",
+    "drizzle-kit": "0.31.8",
     "typescript": "5.9.3",
-    "vitest": "4.0.12"
+    "vitest": "4.0.16"
   },
   "dependencies": {
-    "drizzle-orm": "0.44.7",
+    "drizzle-orm": "0.45.1",
     "pg": "8.16.3"
   }
 }
