@@ -53,3 +53,14 @@ over xmas maybe:
 - [ ] drop jsonParsed, decode raw instructions (system, token, stake)
 - [ ] commitment column + promote confirmed -> finalized
 - [ ] stake parser
+
+## 2026-01-07
+xmas sprint done-ish:
+- raw decoding (base58 + LE reader), jsonParsed gone. v0 lookup-table keys come from
+  meta.loadedAddresses (static ++ writable ++ readonly), forgot that at first and every swap died
+- stake parser: initialize / delegate / split / withdraw / deactivate. rest later (or never)
+- commitment per sig. tail = confirmed, backfill = finalized. finalizer every 15s asks
+  getSignatureStatuses (256 per call) and promotes. upserts never downgrade
+- sigs the cluster forgets after 5min confirmed -> dropped, rows deleted. never seen it happen
+
+priorities in the scheduler: live > finalize > backfill
