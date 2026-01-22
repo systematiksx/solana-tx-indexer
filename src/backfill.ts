@@ -97,11 +97,11 @@ export async function catchUp(address: string) {
   for (;;) {
     const page = await call<SigInfo[]>(PRIO.live, 'getSignaturesForAddress', [
       address,
-      { limit: PAGE, before, until },
+      { limit: PAGE, before, until, commitment: 'confirmed' },
     ])
     if (!page.length) break
     top ??= page[0]
-    await enqueue(db, address, page, 'live')
+    await enqueue(db, address, page, 'live', 'confirmed')
     n += page.length
     before = page.at(-1)!.signature
   }
