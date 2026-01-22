@@ -1,4 +1,5 @@
 import { config } from './config.ts'
+import { parseRetryAfter } from './scheduler/backoff.ts'
 
 export class RpcHttpError extends Error {
   status: number
@@ -49,6 +50,6 @@ export function isCongestion(e: unknown) {
 }
 
 export function retryAfterMs(e: unknown): number | undefined {
-  if (e instanceof RpcHttpError && e.retryAfter) return parseInt(e.retryAfter) * 1000
+  if (e instanceof RpcHttpError) return parseRetryAfter(e.retryAfter)
   return undefined
 }
