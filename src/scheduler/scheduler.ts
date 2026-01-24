@@ -10,6 +10,7 @@ type Task = {
   prio: Prio
   run: () => Promise<unknown>
   attempt: number
+  enqueuedAt: number
   startedAt: number
   resolve: (v: any) => void
   reject: (e: unknown) => void
@@ -29,6 +30,9 @@ export type SchedulerOpts = {
   retryAfterMs?: (e: unknown) => number | undefined
   // 429-ish: the endpoint is telling us to slow down, not just this request
   isCongestion?: (e: unknown) => boolean
+  // a task waiting longer than this jumps the priority order, so a steady stream of live
+  // work can't starve backfill forever. 0 = strict priorities
+  agingMs?: number
 }
 
 class Endpoint {
@@ -52,7 +56,16 @@ class Endpoint {
     return this.queues.reduce((n, q) => n + q.length, 0)
   }
 
-  next(): Task | undefined {
+  next(now: number, agingMs: number): Task | undefined {
+    if (agingMs > 0) {
+      let oldest: Task[] | undefined
+      for (const q of this.queues) {
+        const head = q[0]
+        if (head && now - head.enqueuedAt > agingMs && (!oldest || head.enqueuedAt < oldest[0]!.enqueuedAt))
+          oldest = q
+      }
+      if (oldest) return oldest.shift()
+    }
     for (const q of this.queues) if (q.length) return q.shift()
     return undefined
   }
@@ -77,6 +90,7 @@ export class Scheduler {
       retryable: () => true,
       retryAfterMs: () => undefined,
       isCongestion: () => false,
+      agingMs: 30_000,
       ...opts,
     }
   }
@@ -90,7 +104,7 @@ export class Scheduler {
   submit<T>(endpoint: string, prio: Prio, run: () => Promise<T>): Promise<T> {
     const ep = this.endpoint(endpoint)
     return new Promise<T>((resolve, reject) => {
-      ep.queue(prio).push({ prio, run, attempt: 1, startedAt: 0, resolve, reject })
+      ep.queue(prio).push({ prio, run, attempt: 1, enqueuedAt: Date.now(), startedAt: 0, resolve, reject })
       this.pump(ep)
     })
   }
@@ -140,7 +154,7 @@ export class Scheduler {
     if (now < ep.pausedUntil) return this.armWake(ep, ep.pausedUntil - now)
     while (ep.inFlight < ep.aimd.window && ep.pending > 0) {
       if (ep.bucket && !ep.bucket.take(now)) return this.armWake(ep, ep.bucket.waitMs(now))
-      this.start(ep, ep.next()!)
+      this.start(ep, ep.next(now, this.opts.agingMs)!)
     }
   }
 
