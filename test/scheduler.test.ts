@@ -148,4 +148,20 @@ describe('scheduler', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     await expect(a).resolves.toBe('a')
   })
+
+  it('an old backfill task overtakes fresh live ones', async () => {
+    const s = new Scheduler({
+      endpoints: { rpc: { concurrency: { initial: 1, min: 1, max: 1 } } },
+      agingMs: 1000,
+    })
+    const order: string[] = []
+    const gate = deferred()
+    const blocker = s.submit('rpc', PRIO.live, () => gate.promise)
+    const old = s.submit('rpc', PRIO.backfill, async () => order.push('backfill'))
+    await vi.advanceTimersByTimeAsync(1500)
+    const fresh = s.submit('rpc', PRIO.live, async () => order.push('live'))
+    gate.resolve()
+    await Promise.all([blocker, old, fresh])
+    expect(order).toEqual(['backfill', 'live'])
+  })
 })
