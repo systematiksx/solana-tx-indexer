@@ -6,7 +6,7 @@ export async function printStatus() {
   const cps = await db.select().from(checkpoints)
   for (const c of cps) {
     console.log(
-      `${c.address}  oldest=${c.oldestSlot ?? '-'} newest=${c.newestSlot ?? '-'}${c.backfillDone ? ' (backfill done)' : ''}`,
+      `${c.address}  oldest=${c.oldestSlot ?? '-'} newest=${c.newestSlot ?? '-'} backfilled=${c.backfilled}${c.backfillDone ? ' (done)' : ''}`,
     )
   }
   const q = await db.execute(
