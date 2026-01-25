@@ -54,7 +54,11 @@ export async function backfill(address: string, limit: number) {
     return
   }
   let before = cp?.oldestSig ?? undefined
-  let seen = 0
+  let seen = cp?.backfilled ?? 0
+  if (seen >= limit) {
+    log.info('backfill limit reached', { address, seen, limit })
+    return
+  }
   while (seen < limit) {
     const page = await call<SigInfo[]>(PRIO.backfill, 'getSignaturesForAddress', [
       address,
@@ -64,7 +68,12 @@ export async function backfill(address: string, limit: number) {
     await db.transaction(async (t) => {
       await enqueue(t, address, page, 'backfill')
       const set: Partial<typeof checkpoints.$inferInsert> = last
-        ? { oldestSig: last.signature, oldestSlot: last.slot, updatedAt: new Date() }
+        ? {
+            oldestSig: last.signature,
+            oldestSlot: last.slot,
+            backfilled: seen + page.length,
+            updatedAt: new Date(),
+          }
         : { backfillDone: true, updatedAt: new Date() }
       // very first page came from the head, so that's where catch-up should stop next time
       if (!before && !cp?.newestSig && page[0]) {

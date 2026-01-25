@@ -1,0 +1,1 @@
+ALTER TABLE "checkpoints" ADD COLUMN "backfilled" integer DEFAULT 0 NOT NULL;

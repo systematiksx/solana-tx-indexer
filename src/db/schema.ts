@@ -31,6 +31,8 @@ export const checkpoints = pgTable('checkpoints', {
   newestSig: text('newest_sig'),
   newestSlot: bigint('newest_slot', { mode: 'number' }),
   backfillDone: boolean('backfill_done').notNull().default(false),
+  // how many sigs backfill has enqueued so far, so BACKFILL_LIMIT holds across restarts
+  backfilled: integer('backfilled').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
