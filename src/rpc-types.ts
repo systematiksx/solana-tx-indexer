@@ -18,8 +18,9 @@ export type TokenBalance = {
 export type TxMeta = {
   err: unknown
   fee: number
-  preBalances: number[]
-  postBalances: number[]
+  // string when > 2^53, see keepBigInts in rpc.ts
+  preBalances: (number | string)[]
+  postBalances: (number | string)[]
   preTokenBalances?: TokenBalance[]
   postTokenBalances?: TokenBalance[]
   innerInstructions?: { index: number; instructions: CompiledIx[] }[] | null

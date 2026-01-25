@@ -19,8 +19,8 @@ export type NormalizedTx = {
   accountKeys: string[]
   // outer + inner, flattened in execution order
   instructions: RawIx[]
-  preBalances: number[]
-  postBalances: number[]
+  preBalances: (number | string)[]
+  postBalances: (number | string)[]
   preTokenBalances: TokenBalance[]
   postTokenBalances: TokenBalance[]
   computeUnits: number | null

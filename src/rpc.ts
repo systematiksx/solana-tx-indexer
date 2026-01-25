@@ -29,9 +29,18 @@ export async function rpc(method: string, params: unknown[]) {
     signal: AbortSignal.timeout(config.rpcTimeoutMs),
   })
   if (!res.ok) throw new RpcHttpError(method, res.status, res.headers.get('retry-after'))
-  const body = (await res.json()) as any
+  const body = JSON.parse(await res.text(), keepBigInts) as any
   if (body.error) throw new RpcError(method, body.error)
   return body.result
+}
+
+// JSON.parse turns 9007199254740993 into ...992. lamport balances of big accounts are
+// past 2^53, so hand those back as the original digits (string). node 21+ passes the
+// source text to revivers
+function keepBigInts(_key: string, value: unknown, ctx?: { source?: string }) {
+  if (typeof value === 'number' && !Number.isSafeInteger(value) && ctx?.source && /^-?\d+$/.test(ctx.source))
+    return ctx.source
+  return value
 }
 
 export function retryable(e: unknown) {
