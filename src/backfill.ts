@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { call } from './client.ts'
+import { config } from './config.ts'
 import { db } from './db/client.ts'
 import { accountSignatures, checkpoints, signatures } from './db/schema.ts'
 import { log } from './log.ts'
@@ -103,7 +104,7 @@ export async function catchUp(address: string) {
   let before: string | undefined
   let top: SigInfo | undefined
   let n = 0
-  for (;;) {
+  while (n < config.catchUpMax) {
     const page = await call<SigInfo[]>(PRIO.live, 'getSignaturesForAddress', [
       address,
       { limit: PAGE, before, until, commitment: 'confirmed' },
@@ -113,6 +114,11 @@ export async function catchUp(address: string) {
     await enqueue(db, address, page, 'live', 'confirmed')
     n += page.length
     before = page.at(-1)!.signature
+  }
+  if (n >= config.catchUpMax) {
+    // busy account + long downtime. don't spend the whole credit budget on it.
+    // FIXME this leaves a hole between `before` and the old newest_sig, should be recorded somewhere
+    log.warn('catch up capped, leaving a gap', { address, n, gapFrom: before, gapTo: until })
   }
   if (top) {
     await db
