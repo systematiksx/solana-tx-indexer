@@ -6,6 +6,7 @@ import { accountSignatures, checkpoints, signatures } from './db/schema.ts'
 import { log } from './log.ts'
 import { PRIO } from './scheduler/scheduler.ts'
 import { maxCommitment, type Db, type Tx } from './store.ts'
+import { isStopping } from './worker.ts'
 
 const PAGE = 100
 
@@ -60,7 +61,7 @@ export async function backfill(address: string, limit: number) {
     log.info('backfill limit reached', { address, seen, limit })
     return
   }
-  while (seen < limit) {
+  while (seen < limit && !isStopping()) {
     const page = await call<SigInfo[]>(PRIO.backfill, 'getSignaturesForAddress', [
       address,
       { limit: Math.min(PAGE, limit - seen), before },

@@ -84,7 +84,9 @@ async function processSig(s: SigRow) {
 let stopping = false
 export function stop() {
   stopping = true
+  wake?.()
 }
+export const isStopping = () => stopping
 
 export async function drain(batch = 20) {
   let n = 0
