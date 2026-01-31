@@ -1,8 +1,14 @@
+import { config } from './config.ts'
 import { isCongestion, retryable, retryAfterMs, rpc } from './rpc.ts'
 import { type Prio, Scheduler } from './scheduler/scheduler.ts'
 
 export const sched = new Scheduler({
-  endpoints: { rpc: { concurrency: { initial: 2, min: 1, max: 8 }, rps: 5 } },
+  endpoints: {
+    rpc: {
+      concurrency: { initial: config.initialConcurrency, min: 1, max: config.maxConcurrency },
+      rps: config.maxRps,
+    },
+  },
   retryable,
   retryAfterMs,
   isCongestion,
