@@ -8,7 +8,9 @@ const DELEGATE = 2
 const SPLIT = 3
 const WITHDRAW = 4
 const DEACTIVATE = 5
-// TODO authorize (1), set lockup (6), merge (7), the *WithSeed / *Checked variants
+const MERGE = 7
+// TODO authorize (1), set lockup (6), the *WithSeed / *Checked variants, redelegate...
+// half done is fine for now, nothing I watch does those
 
 export const stakeParser: Parser = {
   name: 'stake',
@@ -48,6 +50,14 @@ export const stakeParser: Parser = {
         return row('withdraw', { lamports: r.u64(), destination: a[1] ?? null, authority: a[4] ?? null })
       case DEACTIVATE:
         return row('deactivate', { authority: a[2] ?? null })
+      case MERGE:
+        // destination, source, clock, stake history, authority. source gets drained into destination
+        return row('merge', { stakeAccount: a[1]!, destination: a[0] ?? null, authority: a[4] ?? null })
+      // case 1: {
+      //   const newAuth = r.pubkey()
+      //   const which = r.u32() // 0 staker, 1 withdrawer
+      //   return row(which ? 'authorizeWithdrawer' : 'authorizeStaker', { authority: newAuth })
+      // }
       default:
         return []
     }
