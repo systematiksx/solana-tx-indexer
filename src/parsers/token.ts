@@ -9,6 +9,10 @@ const BURN = 8
 const TRANSFER_CHECKED = 12
 const MINT_TO_CHECKED = 14
 const BURN_CHECKED = 15
+// token-2022 transfer-fee extension: [26, 1, amount u64, decimals u8, fee u64]
+const TRANSFER_FEE_EXTENSION = 26
+const TRANSFER_CHECKED_WITH_FEE = 1
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 
 // plain Transfer has no mint in its accounts, look it up from the token balances
 function mintOf(tx: NormalizedTx, tokenAccount: string | undefined) {
@@ -25,7 +29,7 @@ export const tokenParser: Parser = {
   name: 'spl-token',
   programIds: [
     'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-    'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', // token-2022, same base layout
+    TOKEN_2022, // same base layout
   ],
   parse(ix: RawIx, tx: NormalizedTx): ParsedRow[] {
     const r = new Reader(ix.data)
@@ -81,6 +85,22 @@ export const tokenParser: Parser = {
           source: a[0] ?? null,
           destination: null,
           authority: a[2] ?? null,
+          amount: amount.toString(),
+          decimals,
+        })
+      }
+      case TRANSFER_FEE_EXTENSION: {
+        if (ix.programId !== TOKEN_2022 || r.u8() !== TRANSFER_CHECKED_WITH_FEE) return []
+        const amount = r.u64()
+        const decimals = r.u8()
+        // fee is withheld in the destination account, amount is what left the source
+        // TODO keep the fee somewhere
+        r.u64()
+        return row('transferCheckedWithFee', {
+          mint: a[1] ?? null,
+          source: a[0] ?? null,
+          destination: a[2] ?? null,
+          authority: a[3] ?? null,
           amount: amount.toString(),
           decimals,
         })
