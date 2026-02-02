@@ -163,9 +163,9 @@ export class Scheduler {
     t.startedAt = Date.now()
     t.run().then(
       (v) => {
+        ep.aimd.onSuccess(ep.inFlight)
         ep.inFlight--
         ep.counts.ok++
-        ep.aimd.onSuccess()
         t.resolve(v)
         this.pump(ep)
       },

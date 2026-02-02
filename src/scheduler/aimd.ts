@@ -29,7 +29,11 @@ export class Aimd {
     return Math.max(this.min, Math.floor(this.limit))
   }
 
-  onSuccess() {
+  // only grow when we were actually using the window. otherwise a trickle of live requests
+  // (1 in flight at a time) slowly ratchets the limit up to max, and the next backfill burst
+  // fires max requests at once straight into a 429 wall. (rfc 7661-ish)
+  onSuccess(inFlight: number) {
+    if (inFlight < this.window) return
     this.limit = Math.min(this.max, this.limit + this.increase / this.limit)
   }
 
