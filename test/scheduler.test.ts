@@ -84,7 +84,8 @@ describe('scheduler', () => {
 
   it('grows the window on success, cuts it on 429', async () => {
     const s = mk(4, 16)
-    for (let i = 0; i < 20; i++) await s.submit('rpc', PRIO.backfill, async () => i)
+    // has to be concurrent, sequential submits are app-limited and don't grow it
+    await Promise.all(Array.from({ length: 40 }, (_, i) => s.submit('rpc', PRIO.backfill, async () => i)))
     expect(s.endpoint('rpc').aimd.limit).toBeGreaterThan(6)
     const before = s.endpoint('rpc').aimd.limit
     let first = true
@@ -163,5 +164,11 @@ describe('scheduler', () => {
     gate.resolve()
     await Promise.all([blocker, old, fresh])
     expect(order).toEqual(['backfill', 'live'])
+  })
+
+  it('does not grow the window when only 1 request is ever in flight', async () => {
+    const s = mk(2, 16)
+    for (let i = 0; i < 50; i++) await s.submit('rpc', PRIO.live, async () => i)
+    expect(s.endpoint('rpc').aimd.limit).toBe(2)
   })
 })
