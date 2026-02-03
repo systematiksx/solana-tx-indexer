@@ -1,5 +1,6 @@
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { call } from './client.ts'
+import { config } from './config.ts'
 import { db } from './db/client.ts'
 import { signatures, transactions } from './db/schema.ts'
 import { log } from './log.ts'
@@ -88,28 +89,43 @@ export function stop() {
 }
 export const isStopping = () => stopping
 
-export async function drain(batch = 20) {
+// rolling window: keep `prefetch` sigs in flight and refill as they finish. the old
+// batch + Promise.all stalled the whole batch on its slowest tx
+export async function drain(prefetch = config.maxConcurrency * 2) {
   let n = 0
-  // a sig that failed goes back to pending; don't hammer it again in the same run
+  // a sig that failed goes back to pending; don't hammer it again in the same run.
+  // also covers the ones currently in flight
   const tried: string[] = []
+  const inflight = new Set<Promise<void>>()
   while (!stopping) {
-    const rows = await db
-      .select()
-      .from(signatures)
-      .where(
-        and(
-          eq(signatures.status, 'pending'),
-          tried.length ? notInArray(signatures.signature, tried) : undefined,
-        ),
-      )
-      .orderBy(sql`${signatures.source} = 'live' desc`, sql`${signatures.slot} desc`)
-      .limit(batch)
-    if (!rows.length) break
-    tried.push(...rows.map((r) => r.signature))
-    await Promise.all(rows.map(processSig))
-    n += rows.length
-    log.info('drained', { n })
+    const room = prefetch - inflight.size
+    const rows =
+      room > 0
+        ? await db
+            .select()
+            .from(signatures)
+            .where(
+              and(
+                eq(signatures.status, 'pending'),
+                tried.length ? notInArray(signatures.signature, tried) : undefined,
+              ),
+            )
+            .orderBy(sql`${signatures.source} = 'live' desc`, sql`${signatures.slot} desc`)
+            .limit(room)
+        : []
+    for (const r of rows) {
+      tried.push(r.signature)
+      const p: Promise<void> = processSig(r).finally(() => {
+        inflight.delete(p)
+        if (++n % 50 === 0) log.info('drained', { n })
+      })
+      inflight.add(p)
+    }
+    if (!inflight.size) break
+    if (!rows.length || inflight.size >= prefetch) await Promise.race(inflight)
   }
+  await Promise.all(inflight)
+  if (n) log.info('drained', { n })
   return n
 }
 
