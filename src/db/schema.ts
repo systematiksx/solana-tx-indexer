@@ -52,7 +52,8 @@ export const signatures = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('signatures_status_idx').on(t.status)],
+  // matches the worker's "pending, live first, newest first" query
+  (t) => [index('signatures_queue_idx').on(t.status, t.source, t.slot)],
 )
 
 export const accountSignatures = pgTable(
