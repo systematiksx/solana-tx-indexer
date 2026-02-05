@@ -64,6 +64,13 @@
       "when": 1770143226994,
       "tag": "0008_strong_living_tribunal",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1770316594814,
+      "tag": "0009_lumpy_zarek",
+      "breakpoints": true
     }
   ]
 }
