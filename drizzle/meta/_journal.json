@@ -57,6 +57,13 @@
       "when": 1769343066128,
       "tag": "0007_next_elektra",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1770143226994,
+      "tag": "0008_strong_living_tribunal",
+      "breakpoints": true
     }
   ]
 }
