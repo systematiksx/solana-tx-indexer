@@ -17,6 +17,7 @@ export const config = {
   maxRps: Number(process.env.MAX_RPS ?? 5),
   initialConcurrency: Number(process.env.INITIAL_CONCURRENCY ?? 2),
   maxConcurrency: Number(process.env.MAX_CONCURRENCY ?? 8),
+  finalizeEveryMs: Number(process.env.FINALIZE_EVERY_MS ?? 15_000),
   rpcTimeoutMs: Number(process.env.RPC_TIMEOUT_MS ?? 15_000),
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://indexer:indexer@localhost:5434/indexer',
 }

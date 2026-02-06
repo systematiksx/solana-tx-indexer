@@ -60,7 +60,7 @@ switch (cmd) {
   case 'tail': {
     const accounts = args.length ? args : config.accounts
     const tails = accounts.map(startTail)
-    const fin = finalizerLoop(shutdown.signal)
+    const fin = finalizerLoop(shutdown.signal, config.finalizeEveryMs)
     await workLoop()
     tails.forEach((t) => t.close())
     await fin
@@ -75,7 +75,7 @@ switch (cmd) {
     }
     const tails = accounts.map(startTail)
     const worker = workLoop()
-    const fin = finalizerLoop(shutdown.signal)
+    const fin = finalizerLoop(shutdown.signal, config.finalizeEveryMs)
     for (const a of accounts) await backfill(a, config.backfillLimit)
     await worker
     tails.forEach((t) => t.close())
