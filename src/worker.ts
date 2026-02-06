@@ -57,9 +57,15 @@ async function processSig(s: SigRow) {
           set: { commitment: maxCommitment(transactions.commitment) },
         })
       await saveRows(t, rows)
+      // live sigs come in from the socket without a block time, fill it from the tx
       await t
         .update(signatures)
-        .set({ status: 'done', updatedAt: new Date() })
+        .set({
+          status: 'done',
+          slot: tx.slot,
+          blockTime: tx.blockTime ? new Date(tx.blockTime * 1000) : null,
+          updatedAt: new Date(),
+        })
         .where(eq(signatures.signature, s.signature))
     })
   } catch (e) {
