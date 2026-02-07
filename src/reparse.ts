@@ -11,6 +11,7 @@ import { saveRows } from './store.ts'
 export async function reparse(batch = 200) {
   let after = ''
   let n = 0
+  let skipped = 0
   for (;;) {
     const txs = await db
       .select({ signature: transactions.signature, raw: transactions.raw })
@@ -20,6 +21,12 @@ export async function reparse(batch = 200) {
       .limit(batch)
     if (!txs.length) break
     for (const { signature, raw } of txs) {
+      // rows from the jsonParsed era have {pubkey, signer, ...} objects as keys. can't decode
+      // those, they need a refetch (scripts/requeue-jsonparsed.sql)
+      if (typeof (raw as TxJson).transaction.message.accountKeys[0] !== 'string') {
+        skipped++
+        continue
+      }
       const rows = parseTx(normalize(raw as TxJson, signature))
       await db.transaction(async (t) => {
         for (const tbl of [systemTransfers, tokenTransfers, balanceChanges, stakeOps]) {
@@ -30,7 +37,7 @@ export async function reparse(batch = 200) {
       n++
     }
     after = txs.at(-1)!.signature
-    log.info('reparsed', { n })
+    log.info('reparsed', { n, skipped })
   }
   return n
 }
