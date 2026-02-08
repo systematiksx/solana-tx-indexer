@@ -54,7 +54,14 @@ async function processSig(s: SigRow) {
         })
         .onConflictDoUpdate({
           target: transactions.signature,
-          set: { commitment: maxCommitment(transactions.commitment) },
+          // refetch = take the new payload (e.g. old jsonParsed rows), but never downgrade commitment
+          set: {
+            raw: sql`excluded.raw`,
+            feePayer: sql`excluded.fee_payer`,
+            computeUnits: sql`excluded.compute_units`,
+            version: sql`excluded.version`,
+            commitment: maxCommitment(transactions.commitment),
+          },
         })
       await saveRows(t, rows)
       // live sigs come in from the socket without a block time, fill it from the tx
