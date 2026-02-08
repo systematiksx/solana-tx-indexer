@@ -64,3 +64,13 @@ xmas sprint done-ish:
 - sigs the cluster forgets after 5min confirmed -> dropped, rows deleted. never seen it happen
 
 priorities in the scheduler: live > finalize > backfill
+
+## 2026-02-08
+- scheduler: aging (30s) so backfill isn't starved by a busy tail; window doesn't grow while
+  app-limited (one live request at a time used to ratchet it to max, then backfill hit a wall)
+- worker is a rolling window now, prefetch = 2x max concurrency
+- `reparse` re-runs parsers over stored raw json, zero rpc. jsonParsed-era rows get skipped,
+  scripts/requeue-jsonparsed.sql to refetch those
+- catch-up is capped (CATCHUP_MAX), leaves a logged hole. should go in a table
+
+away for a bit. next: one proper end-to-end run on a clean db, then cleanup
