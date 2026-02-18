@@ -61,6 +61,10 @@ switch (cmd) {
   }
   case 'tail': {
     const accounts = args.length ? args : config.accounts
+    if (!accounts.length) {
+      console.error('nothing to tail (set ACCOUNTS or pass addresses)')
+      process.exit(1)
+    }
     const tails = accounts.map(startTail)
     const fin = finalizerLoop(shutdown.signal, config.finalizeEveryMs)
     await workLoop()
