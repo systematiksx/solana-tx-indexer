@@ -74,3 +74,9 @@ priorities in the scheduler: live > finalize > backfill
 - catch-up is capped (CATCHUP_MAX), leaves a logged hole. should go in a table
 
 away for a bit. next: one proper end-to-end run on a clean db, then cleanup
+
+## 2026-02-22
+first e2e on a clean db: vines1... + pyusd mint, BACKFILL_LIMIT=20, ~50s.
+40 backfill sigs (6 skipped, unsupported version), 16 live (8 skipped), finalizer promoted
+everything that was done before the 15s tick. sigterm -> exits by itself in <1s.
+every token row has a mint + decimals. ~55 rpc calls total, window sat at 2-4.
