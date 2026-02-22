@@ -11,6 +11,7 @@ type Hooks = {
   onSig: (v: LogsValue, slot: number) => void
   onSubscribed?: () => void
   onClose?: () => void
+  onFatal?: () => void
 }
 
 // node 22+ has a global WebSocket, no ws dep needed
@@ -28,6 +29,13 @@ export function subscribeLogs(address: string, hooks: Hooks) {
   })
   ws.addEventListener('message', (ev) => {
     const msg = JSON.parse(String(ev.data))
+    if (msg.id === 1 && msg.error) {
+      // bad address etc. reconnecting won't fix it
+      log.error('subscribe failed', { address, err: msg.error.message })
+      hooks.onFatal?.()
+      ws.close()
+      return
+    }
     if (msg.id === 1) {
       log.info('subscribed', { address, sub: msg.result })
       hooks.onSubscribed?.()
@@ -67,6 +75,9 @@ export function startTail(address: string) {
         // subscription is live now, so anything older than this moment that we missed
         // (first start, or the socket was down) is covered by walking back to newest_sig
         catchUp(address).catch((e) => log.error('catch up failed', { address, err: (e as Error).message }))
+      },
+      onFatal: () => {
+        closed = true
       },
       onClose: () => {
         if (closed) return
