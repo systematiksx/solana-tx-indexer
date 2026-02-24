@@ -4,10 +4,17 @@ import { checkpoints } from './db/schema.ts'
 
 export async function printStatus() {
   const cps = await db.select().from(checkpoints)
+  const per = await db.execute(sql`
+    select a.address, count(*)::int as sigs, max(s.block_time) as last_seen
+    from account_signatures a join signatures s using (signature)
+    group by 1`)
+  const by = new Map(per.rows.map((r) => [String(r.address), r]))
   for (const c of cps) {
+    const p = by.get(c.address)
     console.log(
       `${c.address}  oldest=${c.oldestSlot ?? '-'} newest=${c.newestSlot ?? '-'} backfilled=${c.backfilled}${c.backfillDone ? ' (done)' : ''}`,
     )
+    if (p) console.log(`  sigs=${p.sigs} last_seen=${p.last_seen ? new Date(String(p.last_seen)).toISOString() : '-'}`)
   }
   const q = await db.execute(
     sql`select status, source, commitment, count(*)::int as n from signatures group by 1, 2, 3 order by 1, 2, 3`,
