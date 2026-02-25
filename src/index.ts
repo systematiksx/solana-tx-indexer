@@ -24,7 +24,14 @@ const onSignal = () => {
 process.on('SIGINT', onSignal)
 process.on('SIGTERM', onSignal)
 
-setInterval(() => log.info('sched', sched.stats()), 10_000).unref()
+// only when something moved, an idle tail was printing the same line every 10s
+let lastStats = ''
+setInterval(() => {
+  const st = sched.stats()
+  const key = JSON.stringify(st, (k, v) => (k === 'pausedMs' ? undefined : v))
+  if (key !== lastStats) log.info('sched', st)
+  lastStats = key
+}, 10_000).unref()
 
 const usage = `usage:
   node src/index.ts migrate
