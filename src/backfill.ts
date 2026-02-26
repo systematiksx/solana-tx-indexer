@@ -97,8 +97,19 @@ export async function backfill(address: string, limit: number) {
   }
 }
 
+// a flapping socket can trigger a second catch-up while the first is still paging
+const running = new Map<string, Promise<number>>()
+
 // after a restart: everything newer than newest_sig that we missed while down
-export async function catchUp(address: string) {
+export function catchUp(address: string): Promise<number> {
+  const cur = running.get(address)
+  if (cur) return cur
+  const p = catchUpInner(address).finally(() => running.delete(address))
+  running.set(address, p)
+  return p
+}
+
+async function catchUpInner(address: string) {
   const [cp] = await db.select().from(checkpoints).where(eq(checkpoints.address, address))
   if (!cp?.newestSig) return 0
   const until = cp.newestSig
