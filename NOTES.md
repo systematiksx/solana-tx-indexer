@@ -1,5 +1,19 @@
 # notes
 
+## running it
+
+```
+cp .env.example .env          # helius key, ACCOUNTS, BACKFILL_LIMIT
+docker compose up -d          # pg 17 on localhost:5434
+npm ci
+node src/index.ts migrate
+node src/index.ts run         # tail + backfill + worker + finalizer, ctrl-c to stop
+node src/index.ts status
+```
+
+other cmds: `backfill [addr] [limit]`, `work`, `tail [addr...]`, `reparse`.
+`npm run check` = tsc + vitest (offline, fixtures only).
+
 idea: index a handful of accounts into postgres. backfill history + follow new txs live.
 should survive being killed at any point and pick up where it left off.
 
