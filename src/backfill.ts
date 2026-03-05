@@ -119,7 +119,7 @@ async function catchUpInner(address: string) {
   while (n < config.catchUpMax) {
     const page = await call<SigInfo[]>(PRIO.live, 'getSignaturesForAddress', [
       address,
-      { limit: PAGE, before, until, commitment: 'confirmed' },
+      { limit: Math.min(PAGE, config.catchUpMax - n), before, until, commitment: 'confirmed' },
     ])
     if (!page.length) break
     top ??= page[0]
