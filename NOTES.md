@@ -94,3 +94,11 @@ first e2e on a clean db: vines1... + pyusd mint, BACKFILL_LIMIT=20, ~50s.
 40 backfill sigs (6 skipped, unsupported version), 16 live (8 skipped), finalizer promoted
 everything that was done before the 15s tick. sigterm -> exits by itself in <1s.
 every token row has a mint + decimals. ~55 rpc calls total, window sat at 2-4.
+
+## 2026-03-06
+re-did the kill test on the current code: MAX_RPS=1 so the drain is slow, `docker kill` mid
+drain -> 6 pending. restart: "backfill limit reached" (the persisted counter works), catch-up
+n=0, drained 6, done. ctrl-c path: "stopping" -> socket closed -> process exits on its own.
+
+CATCHUP_MAX=10 on the pyusd mint after ~20min down -> capped, gap logged. as intended, still
+needs somewhere to live.
