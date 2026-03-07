@@ -66,7 +66,11 @@ export const accountSignatures = pgTable(
     signature: text('signature').notNull(),
     slot: bigint('slot', { mode: 'number' }).notNull(),
   },
-  (t) => [primaryKey({ columns: [t.address, t.signature] })],
+  (t) => [
+    primaryKey({ columns: [t.address, t.signature] }),
+    // "latest N txs for this account"
+    index('account_signatures_slot_idx').on(t.address, t.slot.desc()),
+  ],
 )
 
 export const systemTransfers = pgTable(

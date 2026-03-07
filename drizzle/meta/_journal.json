@@ -71,6 +71,13 @@
       "when": 1770316594814,
       "tag": "0009_lumpy_zarek",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1772897119628,
+      "tag": "0010_tough_lockjaw",
+      "breakpoints": true
     }
   ]
 }

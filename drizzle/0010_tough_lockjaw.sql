@@ -1,0 +1,1 @@
+CREATE INDEX "account_signatures_slot_idx" ON "account_signatures" USING btree ("address","slot" DESC NULLS LAST);
