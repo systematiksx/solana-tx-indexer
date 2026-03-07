@@ -124,12 +124,6 @@ export class Scheduler {
     return out
   }
 
-  get pending() {
-    let n = 0
-    for (const ep of this.eps.values()) n += ep.pending
-    return n
-  }
-
   private armWake(ep: Endpoint, ms: number) {
     const at = Date.now() + ms
     if (ep.wake && ep.wakeAt <= at) return

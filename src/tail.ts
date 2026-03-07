@@ -15,7 +15,7 @@ type Hooks = {
 }
 
 // node 22+ has a global WebSocket, no ws dep needed
-export function subscribeLogs(address: string, hooks: Hooks) {
+function subscribeLogs(address: string, hooks: Hooks) {
   const ws = new WebSocket(config.wsUrl)
   ws.addEventListener('open', () => {
     ws.send(
