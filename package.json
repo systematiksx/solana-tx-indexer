@@ -1,6 +1,8 @@
 {
   "name": "solana-tx-indexer",
   "version": "0.0.1",
+  "description": "resumable solana tx indexer for a handful of accounts -> postgres",
+  "author": "systematiksx",
   "private": true,
   "type": "module",
   "scripts": {
