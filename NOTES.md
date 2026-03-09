@@ -14,6 +14,23 @@ node src/index.ts status
 other cmds: `backfill [addr] [limit]`, `work`, `tail [addr...]`, `reparse`.
 `npm run check` = tsc + vitest (offline, fixtures only).
 
+## todo (as of 2026-03-09)
+
+- [x] backfill into a pg-backed queue, resumable (kill -9 safe)
+- [x] live tail (logsSubscribe) + gap catch-up on every (re)subscribe
+- [x] scheduler: priorities, aimd window, 429 / retry-after, rps cap, aging
+- [x] parsers: system, spl-token, token-2022 (incl. transferCheckedWithFee)
+- [x] confirmed -> finalized promotion, dropped-fork cleanup
+- [ ] stake: authorize, set lockup, *Checked variants. half done, good enough
+- [ ] catch-up gaps -> a table + a job that fills them (FIXME in backfill.ts)
+- [ ] token-2022 transfer fee amount isn't stored anywhere
+- [ ] drain's `tried` list grows with the queue -> huge notInArray on big backfills
+- [ ] one socket per account (mentions takes a single address). fine for 2, not 200
+- [ ] no ws ping, relying on reconnect + catch-up
+- [ ] anything newer than v0 txs is skipped
+- [ ] single process only. multiple workers would need SKIP LOCKED claiming
+- [ ] metrics endpoint instead of log lines
+
 idea: index a handful of accounts into postgres. backfill history + follow new txs live.
 should survive being killed at any point and pick up where it left off.
 
