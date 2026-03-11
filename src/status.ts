@@ -4,6 +4,7 @@ import { checkpoints } from './db/schema.ts'
 
 export async function printStatus() {
   const cps = await db.select().from(checkpoints)
+  if (!cps.length) console.log('no accounts yet, run `backfill` or `run`')
   const per = await db.execute(sql`
     select a.address, count(*)::int as sigs, max(s.block_time) as last_seen
     from account_signatures a join signatures s using (signature)
