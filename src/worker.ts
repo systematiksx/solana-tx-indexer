@@ -85,13 +85,16 @@ async function processSig(s: SigRow) {
       return
     }
     const attempts = s.attempts + 1
-    log.warn('failed', { sig: s.signature, attempts, err: (e as Error).message })
+    const msg = (e as Error).message
+    // a live sig is often "not found" for a beat after the notification, that's not news
+    const quiet = s.source === 'live' && msg === 'tx not found' && attempts < 3
+    ;(quiet ? log.debug : log.warn)('failed', { sig: s.signature, source: s.source, attempts, err: msg })
     await db
       .update(signatures)
       .set({
         status: attempts >= MAX_ATTEMPTS ? 'failed' : 'pending',
         attempts: sql`${signatures.attempts} + 1`,
-        lastError: (e as Error).message,
+        lastError: msg,
         updatedAt: new Date(),
       })
       .where(eq(signatures.signature, s.signature))
