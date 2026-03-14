@@ -14,8 +14,8 @@ const server = createServer((_req, res) => {
   if (inflight > CAP) {
     inflight--
     limited++
-    // res.writeHead(429, { 'retry-after': '1' })
-    res.writeHead(429)
+    // RETRY_AFTER=1 to see the endpoint pause instead of pure backoff
+    res.writeHead(429, process.env.RETRY_AFTER ? { 'retry-after': process.env.RETRY_AFTER } : {})
     res.end()
     return
   }
@@ -29,13 +29,20 @@ const server = createServer((_req, res) => {
 await new Promise<void>((r) => server.listen(0, r))
 const port = (server.address() as { port: number }).port
 
-class Http429 extends Error {}
+class Http429 extends Error {
+  retryAfterMs: number | undefined
+  constructor(ra: string | null) {
+    super('429')
+    this.retryAfterMs = ra ? Number(ra) * 1000 : undefined
+  }
+}
 const sched = new Scheduler({
   endpoints: { fake: { concurrency: { initial: 2, min: 1, max: 32 } } },
   maxAttempts: 20,
   baseDelayMs: 50,
   maxDelayMs: 2000,
   isCongestion: (e) => e instanceof Http429,
+  retryAfterMs: (e) => (e instanceof Http429 ? e.retryAfterMs : undefined),
 })
 
 const t0 = Date.now()
@@ -49,7 +56,7 @@ await Promise.all(
   Array.from({ length: TASKS }, () =>
     sched.submit('fake', PRIO.backfill, async () => {
       const r = await fetch(`http://127.0.0.1:${port}`, { method: 'POST', body: '{}' })
-      if (r.status === 429) throw new Http429()
+      if (r.status === 429) throw new Http429(r.headers.get('retry-after'))
       return r.json()
     }),
   ),
