@@ -119,3 +119,9 @@ n=0, drained 6, done. ctrl-c path: "stopping" -> socket closed -> process exits 
 
 CATCHUP_MAX=10 on the pyusd mint after ~20min down -> capped, gap logged. as intended, still
 needs somewhere to live.
+
+## 2026-03-15
+parking it for a while. it does what I wanted: point it at a couple of accounts, kill it
+whenever, it picks up where it was. the scheduler is the interesting part, the rest is plumbing.
+if I come back: gaps table first, then maybe a second endpoint (fallback rpc) since the
+scheduler already handles that.
