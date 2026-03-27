@@ -125,3 +125,8 @@ parking it for a while. it does what I wanted: point it at a couple of accounts,
 whenever, it picks up where it was. the scheduler is the interesting part, the rest is plumbing.
 if I come back: gaps table first, then maybe a second endpoint (fallback rpc) since the
 scheduler already handles that.
+
+## 2026-03-27
+bumped pg + drizzle-orm, quick `run` on both accounts to make sure nothing broke: catch-up
+capped at 10 on the mint (gap logged), live sigs flowing, finalizer promoted 15/15, window
+settled at ~3.5, zero 429s. ctrl-c exits clean.
