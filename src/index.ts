@@ -39,7 +39,8 @@ const usage = `usage:
   node src/index.ts work
   node src/index.ts tail [address...]
   node src/index.ts run
-  node src/index.ts reparse   (re-run parsers on stored raw txs, no rpc)  node src/index.ts status`
+  node src/index.ts reparse   (re-run parsers on stored raw txs, no rpc)
+  node src/index.ts status`
 
 switch (cmd) {
   case 'migrate':
